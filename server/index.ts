@@ -5,7 +5,7 @@ import express, { type ErrorRequestHandler } from 'express';
 import { MongoClient } from 'mongodb';
 import { createJournalApi, type JournalDocument } from './journalApi.ts';
 
-const { MONGODB_URI, MONGODB_DB = 'boiler_stats', BOILER_USERNAME = 'boiler', BOILER_PASSWORD, PORT = '3000' } = process.env;
+const { MONGODB_URI, MONGODB_DB = 'boiler_stats', BOILER_USERNAME = 'boiler', BOILER_PASSWORD, PORT = '3000', HOST = '0.0.0.0' } = process.env;
 if (!MONGODB_URI || !BOILER_PASSWORD) {
     throw new Error('Для запуска задайте MONGODB_URI и BOILER_PASSWORD.');
 }
@@ -50,7 +50,7 @@ const handleError: ErrorRequestHandler = (error: unknown, _request, response, _n
 };
 app.use(handleError);
 
-const server = app.listen(Number(PORT), '0.0.0.0', () => {
+const server = app.listen(Number(PORT), HOST, () => {
     console.log(`Мой дом слушает порт ${PORT}.`);
 });
 
