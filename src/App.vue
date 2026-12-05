@@ -10,6 +10,8 @@ import {
 } from './model'
 
 const storageKey = 'boiler-stats.v1'
+const makeId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)),
+  byte => byte.toString(16).padStart(2, '0')).join('')
 const storageError = ref('')
 function load(): Journal {
   try {
@@ -160,7 +162,7 @@ function quickEvent(device: Device, on: boolean) {
     message.value = 'Уточните время последней записи в истории.'
     return
   }
-  journal.value.events.push({ id: crypto.randomUUID(), device, on, at,
+  journal.value.events.push({ id: makeId(), device, on, at,
     experiment: journal.value.active[device], forced: false, note: '' })
   now.value = at
   message.value = devices[device] + (on ? ' — включение записано' : ' — выключение записано')
@@ -209,7 +211,7 @@ function saveEvent() {
     error.value = 'У этого устройства уже есть событие с таким временем.'
     return
   }
-  replace(journal.value.events, { ...form, at, id: form.id || crypto.randomUUID() })
+  replace(journal.value.events, { ...form, at, id: form.id || makeId() })
   modal.value?.close()
 }
 function saveExperiment() {
@@ -218,7 +220,7 @@ function saveExperiment() {
     error.value = 'Введите название эксперимента.'
     return
   }
-  const id = form.id || crypto.randomUUID()
+  const id = form.id || makeId()
   replace(journal.value.experiments, { ...form, id, name: form.name.trim(), temperature: form.temperature === '' ? null : Number(form.temperature) })
   if (!form.id) journal.value.active[form.device] = id
   modal.value?.close()
@@ -237,7 +239,7 @@ function saveReading() {
     error.value = 'Время должно быть уникальным. Показания должны идти по возрастанию.'
     return
   }
-  replace(journal.value.readings, { id: form.id || crypto.randomUUID(), at, value })
+  replace(journal.value.readings, { id: form.id || makeId(), at, value })
   modal.value?.close()
 }
 function confirmDelete(type: typeof deleteItem.value.type, id: string) {

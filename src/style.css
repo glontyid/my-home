@@ -98,7 +98,6 @@ h3 svg { margin-right: 5px; color: var(--mint); }
 .bars { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); }
 .column { position: relative; min-width: 0; display: flex; justify-content: center; }
 .stack { width: 70%; max-width: 32px; display: flex; flex-direction: column; justify-content: flex-end; }
-.stack div:first-child { border-radius: 4px 4px 0 0; }
 .x-label { position: absolute; top: 100%; padding-top: 6px; white-space: nowrap; }
 .chart-empty { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 10px; color: var(--muted); font-size: .88rem; background: #191e2db8; }
 .footer { display: flex; align-items: center; gap: 6px; padding-top: 18px; }
