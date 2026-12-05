@@ -1,0 +1,38 @@
+import { z } from 'zod';
+
+const device = z.enum(['gas', 'electric']);
+const reading = z.object({ id: z.string().min(1), at: z.number().int().nonnegative(), value: z.number().nonnegative() });
+
+export const journalSchema = z.object({
+    events: z.array(
+        z.object({
+            id: z.string().min(1),
+            device,
+            on: z.boolean(),
+            at: z.number().int().nonnegative(),
+            experiment: z.string(),
+            note: z.string(),
+            forced: z.boolean(),
+        })
+    ),
+    experiments: z.array(
+        z.object({
+            id: z.string().min(1),
+            device,
+            name: z.string(),
+            temperature: z.number().nullable(),
+            pump: z.string(),
+            note: z.string(),
+        })
+    ),
+    readings: z.array(reading),
+    electricityReadings: z.array(reading).default([]),
+    active: z.object({ gas: z.string(), electric: z.string() }),
+});
+
+export const journalSnapshotSchema = z.object({
+    revision: z.number().int().nonnegative(),
+    journal: journalSchema,
+});
+
+export type JournalSnapshot = z.output<typeof journalSnapshotSchema>;
