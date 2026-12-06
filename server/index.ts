@@ -1,8 +1,8 @@
-import { createHash, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import express, { type ErrorRequestHandler } from 'express';
 import { MongoClient } from 'mongodb';
+import { createAuth, type SessionDocument } from './auth.ts';
 import { createJournalApi, type JournalDocument } from './journalApi.ts';
 
 const { MONGODB_URI, MONGODB_DB = 'boiler_stats', BOILER_USERNAME = 'boiler', BOILER_PASSWORD, PORT = '3000', HOST = '0.0.0.0' } = process.env;
@@ -15,30 +15,46 @@ const html = (await readFile(new URL('../dist/index.html', import.meta.url), 'ut
     '</head>',
     '<meta name="boiler-stats-storage" content="mongodb"></head>'
 );
-const hash = (value: string): Buffer => createHash('sha256').update(value).digest();
-const expectedAuthorization = hash('Basic ' + Buffer.from(`${BOILER_USERNAME}:${BOILER_PASSWORD}`).toString('base64'));
-
 const client = new MongoClient(MONGODB_URI, { serverSelectionTimeoutMS: 10000 });
 await client.connect();
+const database = client.db(MONGODB_DB);
+const sessions = database.collection<SessionDocument>('auth_sessions');
+await sessions.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+const auth = createAuth({ sessions, username: BOILER_USERNAME, password: BOILER_PASSWORD });
 
 const app = express();
 app.disable('x-powered-by');
-app.use((request, response, next) => {
-    if (!timingSafeEqual(hash(request.get('authorization') ?? ''), expectedAuthorization)) {
-        response.set('WWW-Authenticate', 'Basic realm="My Home", charset="UTF-8"');
-        response.set('Cache-Control', 'no-store');
-        response.sendStatus(401);
-        return;
-    }
+app.set('trust proxy', 'loopback');
+app.use((_request, response, next) => {
+    response.set({
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+        'X-Frame-Options': 'DENY',
+        'Referrer-Policy': 'same-origin',
+    });
     next();
 });
 
-const collection = client.db(MONGODB_DB).collection<JournalDocument>('journals');
+const publicAssets = [
+    { path: '/login.css', type: 'text/css' },
+    { path: '/manifest.webmanifest', type: 'application/manifest+json' },
+    { path: '/home-icon.png', type: 'image/png' },
+];
+for (const asset of publicAssets) {
+    app.get(asset.path, (_request, response) => {
+        response.type(asset.type).sendFile(asset.path.slice(1), { root: dist, cacheControl: false });
+    });
+}
+
+app.use(auth.routes);
+app.use(auth.requireSession);
+
+const collection = database.collection<JournalDocument>('journals');
 app.use('/api/journal', express.json({ limit: '2mb' }), createJournalApi(collection));
 app.get(['/', '/index.html'], (_request, response) => {
     response.set('Cache-Control', 'no-store').type('html').send(html);
 });
-app.use(express.static(dist, { index: false }));
+app.use(express.static(dist, { index: false, cacheControl: false }));
 
 const handleError: ErrorRequestHandler = (error: unknown, _request, response, _next) => {
     const status = typeof error === 'object' && error && 'status' in error ? error.status : 500;

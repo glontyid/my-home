@@ -1,0 +1,18 @@
+{
+    "id": "./",
+    "name": "Мой дом",
+    "short_name": "Мой дом",
+    "start_url": "./",
+    "scope": "./",
+    "display": "standalone",
+    "background_color": "#111522",
+    "theme_color": "#111522",
+    "icons": [
+        {
+            "src": "./home-icon.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "any"
+        }
+    ]
+}

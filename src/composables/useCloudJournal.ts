@@ -3,7 +3,7 @@ import { journalSnapshotSchema } from '../types/JournalSnapshot';
 import type { Journal } from '../types/JournalType';
 
 const endpoint = '/api/journal';
-type CloudStatus = 'loading' | 'ready' | 'saving' | 'read-error' | 'write-error' | 'conflict';
+type CloudStatus = 'loading' | 'ready' | 'saving' | 'read-error' | 'write-error' | 'conflict' | 'expired';
 
 const messages: Record<CloudStatus, string> = {
     loading: 'Загружаем журнал…',
@@ -11,6 +11,7 @@ const messages: Record<CloudStatus, string> = {
     saving: 'Сохраняем изменения…',
     'read-error': 'Не удалось загрузить журнал из базы.',
     'write-error': 'Изменения пока не сохранились в базе.',
+    expired: 'Срок входа истёк. Если есть несохранённые правки, скачайте журнал перед повторным входом.',
     conflict: 'Журнал изменился на другом устройстве. Скачайте свою копию перед повторной загрузкой.',
 };
 
@@ -27,6 +28,10 @@ export const useCloudJournal = () => {
         status.value = 'loading';
         try {
             const response = await fetch(endpoint, { cache: 'no-store' });
+            if (response.status === 401) {
+                status.value = 'expired';
+                return;
+            }
             if (!response.ok) {
                 status.value = 'read-error';
                 return;
@@ -55,6 +60,10 @@ export const useCloudJournal = () => {
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ revision, journal: JSON.parse(snapshot) }),
                 });
+                if (response.status === 401) {
+                    status.value = 'expired';
+                    return;
+                }
                 if (response.status === 409) {
                     status.value = 'conflict';
                     return;

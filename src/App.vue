@@ -28,9 +28,14 @@
                     <p v-else-if="state.tab === 'experiments'">Настройки устройств и сравнение циклов</p>
                     <p v-else>Показания и разница между замерами</p>
                 </div>
-                <button class="btn secondary demo" :class="{ enabled: demo }" @click="toggleDemo">
-                    <FlaskConical :size="17" /> {{ demo ? 'Выйти из демо' : 'Демо-данные' }}
-                </button>
+                <div class="top-actions">
+                    <button class="btn secondary demo" :class="{ enabled: demo }" @click="toggleDemo">
+                        <FlaskConical :size="17" /> {{ demo ? 'Выйти из демо' : 'Демо-данные' }}
+                    </button>
+                    <form v-if="cloud.enabled" method="post" action="/logout">
+                        <button class="btn secondary" type="submit">Выйти</button>
+                    </form>
+                </div>
             </header>
 
             <p v-if="storageError" class="notice error" role="alert">{{ storageError }}</p>
@@ -48,6 +53,10 @@
                 @retry="cloud.save"
                 @reload="reloadCloudJournal"
             />
+
+            <p v-if="cloud.enabled && cloud.status.value === 'expired'" class="notice">
+                <a href="/login">Войти снова</a>
+            </p>
 
             <template v-if="demo || !cloud.enabled || cloud.journal.value !== null">
                 <Overview
@@ -239,3 +248,21 @@ const remove = (): void => {
     state.dialog = null;
 };
 </script>
+
+<style scoped>
+.top-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+}
+
+.top-actions form {
+    margin: 0;
+}
+
+.notice a {
+    color: inherit;
+    text-decoration: underline;
+}
+</style>
