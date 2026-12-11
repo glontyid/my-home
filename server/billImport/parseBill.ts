@@ -14,7 +14,7 @@ const months = [
     'ноябр[ья]',
     'декабр[ья]',
 ];
-const periodPattern = new RegExp(`(?:^|\\s)за\\s+(${months.join('|')})\\s+(20\\d{2})`, 'iu');
+const periodPattern = new RegExp(`(?:^|\\s)(?:за\\s+|расч[её]тный\\s+период\\s*:\\s*)(${months.join('|')})\\s+(20\\d{2})`, 'iu');
 const numeric = String.raw`[-−]?(?:\d{1,3}(?:[ \u00a0\u202f]\d{3})+|\d+)(?:[,.]\d+)?`;
 
 export const parsePeriod = (text: string): string | null => {
@@ -41,10 +41,34 @@ const gasUsagePattern = new RegExp(
     'iu'
 );
 
+const parseGasStatement = (text: string, month: string) => {
+    const lines = text.split('\n');
+    const gasRow = /^\s*\d+\s+02\.\s*газоснабжение\s{2,}(.+)$/iu;
+    const table = lines.findIndex((line) => /коммунальные услуги\s*$/iu.test(line));
+    const serviceIndex = lines.findIndex((line, index) => index > table && gasRow.test(line));
+    if (table < 0 || serviceIndex < 0) return null;
+    const columns = gasRow
+        .exec(lines[serviceIndex]!)?.[1]
+        ?.trim()
+        .split(/\s{2,}/);
+    if (columns?.length !== 6) return null;
+
+    // The final column is the gas service total. Penalties and other services have their own rows.
+    const amountKopecks = Math.round(parseNumber(columns[5]!) * 100);
+    if (!Number.isSafeInteger(amountKopecks)) return null;
+
+    const meteredPattern = new RegExp(`^\\s*по\\s+сч[её]тчику\\s{2,}(${numeric})\\s{2,}(?:куб\\.\\s*м\\.|м[³3])`, 'iu');
+    const quantity = meteredPattern.exec(lines[serviceIndex + 1] ?? '')?.[1];
+    const usage = quantity === undefined ? null : parseNumber(quantity);
+    return { month, amountKopecks, usage: usage !== null && Number.isFinite(usage) && usage >= 0 ? usage : null };
+};
+
 export const parseDocument = (text: string, meter: Meter) => {
     const month = parsePeriod(text);
+    if (!month) return null;
+    if (meter === 'gas' && /единый лицевой счет|02\.\s*газоснабжение/iu.test(text)) return parseGasStatement(text, month);
     const total = totalPattern.exec(text)?.[1];
-    if (!month || total === undefined) return null;
+    if (total === undefined) return null;
     const amountKopecks = Math.round(parseNumber(total) * 100);
     if (!Number.isSafeInteger(amountKopecks)) return null;
 

@@ -5,15 +5,35 @@ import { connectGmail, getBillMessage, listParts } from './gmail.ts';
 import { parseDocument, parsePeriod } from './parseBill.ts';
 import { maxPdfBytes, readPdf } from './pdf.ts';
 
+const gasDocumentOrigin = 'https://u.epd.online';
+const gasDocumentRedirectOrigin = 'https://xn----etbe3ard.xn--80ahmohdapg.xn--80asehdb';
+
 const gasPdfUrl = (plain: string): URL | null => {
     const match = /скачать\s+платежный\s+документ\s*\[?(https:\/\/[^\s\]<>]+)/iu.exec(plain);
     if (!match) return null;
     const url = new URL(match[1]!);
-    return url.origin === 'https://u.epd.online' && !url.username && !url.password ? url : null;
+    return url.origin === gasDocumentOrigin && !url.username && !url.password ? url : null;
+};
+
+const requestGasPdf = async (url: URL): Promise<Response | null> => {
+    const signal = AbortSignal.timeout(10000);
+    try {
+        const response = await fetch(url, { redirect: 'manual', signal });
+        const redirect = response.headers.get('location');
+        if (response.status < 300 || response.status >= 400 || !redirect) return response;
+
+        await response.body?.cancel();
+        const target = new URL(redirect, url);
+        if (target.origin !== gasDocumentRedirectOrigin || target.username || target.password) return null;
+        return await fetch(target, { redirect: 'manual', signal });
+    } catch {
+        return null;
+    }
 };
 
 const downloadGasPdf = async (url: URL): Promise<Buffer | null> => {
-    const response = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(10000) });
+    const response = await requestGasPdf(url);
+    if (!response) return null;
     if (!response.ok || !response.body || Number(response.headers.get('content-length')) > maxPdfBytes) {
         await response.body?.cancel();
         return null;
@@ -29,8 +49,10 @@ const downloadGasPdf = async (url: URL): Promise<Buffer | null> => {
             if (size > maxPdfBytes) return null;
             chunks.push(Buffer.from(value));
         }
+    } catch {
+        return null;
     } finally {
-        await reader.cancel();
+        await reader.cancel().catch(() => undefined);
     }
 };
 
