@@ -13,12 +13,6 @@ const readingFields = {
     electricity: 'electricityReadings',
 } as const satisfies Record<Meter, keyof Journal>;
 
-const getConsumption = (readings: ReadonlyArray<Reading>): number | null => {
-    const first = readings[0];
-    const last = readings.at(-1);
-    return first && last && first !== last ? last.value - first.value : null;
-};
-
 type SaveRecord<T> = (record: T) => string | undefined;
 
 type RecordEventResult = { status: 'recorded' } | { status: 'ignored' } | { status: 'failed'; message: string };
@@ -28,7 +22,6 @@ type JournalState = {
     demo: Ref<boolean>;
     storageError: Ref<string>;
     readingsByMeter: ComputedRef<Record<Meter, Array<Reading>>>;
-    consumptionByMeter: ComputedRef<Record<Meter, number | null>>;
     recordEvent: (arg: { device: Device; on: boolean }) => RecordEventResult;
     saveEvent: SaveRecord<JournalEvent>;
     saveExperiment: (experiment: Experiment) => void;
@@ -82,10 +75,6 @@ export const useJournal = (): JournalState => {
     const readingsByMeter = computed<Record<Meter, Array<Reading>>>(() => ({
         gas: chronological(data.value.readings),
         electricity: chronological(data.value.electricityReadings),
-    }));
-    const consumptionByMeter = computed<Record<Meter, number | null>>(() => ({
-        gas: getConsumption(readingsByMeter.value.gas),
-        electricity: getConsumption(readingsByMeter.value.electricity),
     }));
 
     watch(
@@ -203,7 +192,6 @@ export const useJournal = (): JournalState => {
         demo,
         storageError,
         readingsByMeter,
-        consumptionByMeter,
         recordEvent,
         saveEvent,
         saveExperiment,

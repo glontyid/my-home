@@ -26,7 +26,7 @@
                     <p v-if="state.tab === 'overview'">Ручной учёт работы котла и бойлера</p>
                     <p v-else-if="state.tab === 'history'">Включения, выключения и записанные интервалы</p>
                     <p v-else-if="state.tab === 'experiments'">Настройки устройств и сравнение циклов</p>
-                    <p v-else>Показания и разница между замерами</p>
+                    <p v-else>Расход по месяцам и журнал показаний</p>
                 </div>
                 <div class="top-actions">
                     <button class="btn secondary demo" :class="{ enabled: demo }" @click="toggleDemo">
@@ -66,7 +66,7 @@
                     :now="now"
                     :device="state.selectedDevice"
                     :days="state.days"
-                    :gasTotal="consumptionByMeter.gas"
+                    :gasMonth="monthlyUsage.gas.at(-1)?.usage ?? null"
                     :message="state.message"
                     @record="record"
                     @selectDevice="state.selectedDevice = $event"
@@ -91,7 +91,7 @@
                     v-else-if="state.tab === 'meter'"
                     v-model="state.selectedMeter"
                     :readings="readingsByMeter"
-                    :consumption="consumptionByMeter"
+                    :monthlyUsage="monthlyUsage"
                     :demo="demo"
                     @edit="(meter, reading) => (state.dialog = { type: 'reading', meter, reading })"
                     @remove="(meter, id) => (state.dialog = { type: 'deleteReading', meter, id })"
@@ -147,6 +147,7 @@ import JournalDialog from './components/JournalDialog/JournalDialog.vue';
 import ReadingDialog from './components/JournalDialog/ReadingDialog.vue';
 import { useClock } from './composables/useClock';
 import { useJournal } from './composables/useJournal';
+import { getMonthlyMeterUsage, meterMonthStart } from './helpers/monthlyMeterUsage';
 import { devices } from './data/devices';
 import type { Device, Experiment, JournalEvent, Meter, Reading } from './types/JournalType';
 
@@ -192,7 +193,6 @@ const {
     demo,
     storageError,
     readingsByMeter,
-    consumptionByMeter,
     recordEvent,
     saveEvent,
     saveExperiment,
@@ -201,6 +201,15 @@ const {
     removeEvent,
     removeReading,
 } = useJournal();
+
+const currentMeterMonth = computed(() => meterMonthStart(now.value));
+const monthlyUsage = computed(() => {
+    const asOf = Math.max(currentMeterMonth.value, Date.now());
+    return {
+        gas: getMonthlyMeterUsage({ readings: readingsByMeter.value.gas, now: asOf }),
+        electricity: getMonthlyMeterUsage({ readings: readingsByMeter.value.electricity, now: asOf }),
+    };
+});
 
 const importError = ref('');
 const readJournalFile = async (file: File): Promise<void> => {

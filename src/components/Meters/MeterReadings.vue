@@ -1,12 +1,6 @@
 <template>
     <section class="card panel">
-        <div class="panel-head meter-head">
-            <div>
-                <p>Расход между первым и последним замерами</p>
-                <h2>{{ props.consumption === null ? '—' : formatNumber(props.consumption, 3) + ' ' + meter.unit }}</h2>
-            </div>
-            <button v-if="!props.demo" class="btn primary" @click="emit('edit')"><Plus :size="18" /> Добавить показание</button>
-        </div>
+        <h2>Показания</h2>
         <div v-if="!props.readings.length" class="empty">
             <component :is="meter.icon" :size="28" />
             <h2>Показаний пока нет</h2>
@@ -33,12 +27,12 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { Activity, Pencil, Plus, Trash2 } from '@lucide/vue';
+import { Activity, Pencil, Trash2 } from '@lucide/vue';
 import { meters } from '../../data/meters';
 import { formatDateTime, formatNumber } from '../../helpers/format';
 import type { Meter, Reading } from '../../types/JournalType';
 
-const props = defineProps<{ meter: Meter; readings: ReadonlyArray<Reading>; consumption: number | null; demo: boolean }>();
-const emit = defineEmits<{ edit: [reading?: Reading]; remove: [id: string] }>();
+const props = defineProps<{ meter: Meter; readings: ReadonlyArray<Reading>; demo: boolean }>();
+const emit = defineEmits<{ edit: [reading: Reading]; remove: [id: string] }>();
 const meter = computed(() => meters[props.meter]);
 </script>

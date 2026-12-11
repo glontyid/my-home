@@ -25,11 +25,11 @@
                     ? props.summary.heatingCount
                         ? formatEnergy(props.summary.heat) + ' кВт⋅ч'
                         : '—'
-                    : props.gasTotal === null
+                    : props.gasMonth === null
                       ? '—'
-                      : formatNumber(props.gasTotal, 3) + ' м³'
+                      : (props.gasMonth.estimated ? '≈ ' : '') + formatNumber(props.gasMonth.total, 3) + ' м³'
             }}</strong>
-            <small>{{ props.device === 'electric' ? 'Расчёт · 2 кВт × время' : 'Между первым и последним замерами' }}</small>
+            <small>{{ props.device === 'electric' ? 'Расчёт · 2 кВт × время' : 'За текущий месяц' }}</small>
         </div>
     </div>
 </template>
@@ -37,12 +37,13 @@
 <script setup lang="ts">
 import { Activity, Clock3, Gauge, Timer, Zap } from '@lucide/vue';
 import type { Device } from '../../types/JournalType';
+import type { MeterUsage } from '../../helpers/monthlyMeterUsage';
 import type { CycleStatistics } from '../../helpers/cycleStatistics';
 import { formatDuration, formatEnergy, formatNumber } from '../../helpers/format';
 
 const props = defineProps<{
     summary: CycleStatistics;
     device: Device;
-    gasTotal: number | null;
+    gasMonth: MeterUsage | null;
 }>();
 </script>

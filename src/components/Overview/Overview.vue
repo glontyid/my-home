@@ -33,7 +33,7 @@
                     </button>
                 </div>
             </div>
-            <CycleMetrics :summary="summary" :device="props.device" :gasTotal="props.gasTotal" />
+            <CycleMetrics :summary="summary" :device="props.device" :gasMonth="props.gasMonth" />
             <CycleChart
                 :chart="chart"
                 :device="props.device"
@@ -55,6 +55,7 @@ import { deviceList } from '../../data/devices';
 import { deviceIcons } from '../../data/deviceIcons';
 import { calculateCycleStatistics, getCycleIntervals, getLatestEvent } from '../../helpers/cycleStatistics';
 import { getDailyStatistics, getDayBoundaries } from '../../helpers/dailyStatistics';
+import type { MeterUsage } from '../../helpers/monthlyMeterUsage';
 import type { Device, Journal } from '../../types/JournalType';
 
 const props = defineProps<{
@@ -63,7 +64,7 @@ const props = defineProps<{
     now: number;
     device: Device;
     days: number;
-    gasTotal: number | null;
+    gasMonth: MeterUsage | null;
     message: string;
 }>();
 const emit = defineEmits<{
