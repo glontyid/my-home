@@ -51,7 +51,8 @@ export const parseDocument = (text: string, meter: Meter) => {
     let usage: number | null = null;
     if (meter === 'electricity') {
         const readings = new Map<string, number>();
-        for (const line of text.split('\n')) {
+        const charges = text.split(/итого\s+к\s+оплате\s+за\s+расч[её]тный\s+период/iu)[0]!;
+        for (const line of charges.split('\n')) {
             const match = electricityRow.exec(line);
             if (match) readings.set(match[1]!.toLowerCase(), parseNumber(match[2]!));
         }

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { MongoClient } from 'mongodb';
 import type { ImportedBillDocument } from './api.ts';
-import { connectGmail, electricitySender, gasSender, getHeader, listParts } from './gmail.ts';
+import { connectGmail, getBillMessage, listParts } from './gmail.ts';
 import { parseDocument, parsePeriod } from './parseBill.ts';
 import { maxPdfBytes, readPdf } from './pdf.ts';
 
@@ -42,15 +42,21 @@ const sync = async (): Promise<void> => {
         GMAIL_BILLS_CLIENT_ID,
         GMAIL_BILLS_CLIENT_SECRET,
         GMAIL_BILLS_REFRESH_TOKEN,
+        GMAIL_BILLS_FORWARDER,
     } = process.env;
     if (!MONGODB_URI || !GMAIL_BILLS_ADDRESS || !GMAIL_BILLS_CLIENT_ID || !GMAIL_BILLS_CLIENT_SECRET || !GMAIL_BILLS_REFRESH_TOKEN) {
         throw Error('Не настроен отдельный почтовый ящик для импорта счетов.');
+    }
+    const forwarder = GMAIL_BILLS_FORWARDER?.trim().toLowerCase();
+    if (forwarder && !/^[a-z0-9._%+-]+@[a-z0-9.-]+$/.test(forwarder)) {
+        throw Error('Некорректный адрес отправителя для ручной пересылки.');
     }
     const gmail = await connectGmail({
         address: GMAIL_BILLS_ADDRESS,
         clientId: GMAIL_BILLS_CLIENT_ID,
         clientSecret: GMAIL_BILLS_CLIENT_SECRET,
         refreshToken: GMAIL_BILLS_REFRESH_TOKEN,
+        forwarder,
     });
     const client = new MongoClient(MONGODB_URI, { serverSelectionTimeoutMS: 10000 });
     try {
@@ -62,14 +68,10 @@ const sync = async (): Promise<void> => {
             try {
                 if (await collection.findOne({ _id: fingerprint }, { projection: { _id: 1 } })) continue;
                 const message = await gmail.message(id);
-                const from = getHeader(message.payload, 'from');
-                const sender = (/<([^<>]+)>\s*$/.exec(from)?.[1] ?? from).trim().toLowerCase();
-                if (sender !== electricitySender && sender !== gasSender) continue;
-                const meter = sender === gasSender ? 'gas' : 'electricity';
-                const parts = listParts(message.payload);
-                const subject = getHeader(message.payload, 'subject');
-                const expectedSubject = meter === 'gas' ? /плат[её]жный документ на оплату газа/iu : /сч[её]т бытовых потребителей/iu;
-                if (!expectedSubject.test(subject)) continue;
+                const source = getBillMessage(message.payload, forwarder);
+                if (!source) continue;
+                const { meter, subject, payload } = source;
+                const parts = listParts(payload);
                 const parsed = [];
                 for (const part of parts.filter((part) => part.mimeType === 'application/pdf').slice(0, 8)) {
                     const bytes = await gmail.attachment(message.id, part);

@@ -28,7 +28,36 @@ const pageSchema = z.object({ nextPageToken: z.string().optional(), messages: z.
 export const listParts = (part: MessagePart): MessagePart[] => [part, ...(part.parts ?? []).flatMap(listParts)];
 export const getHeader = (part: MessagePart, header: string): string => part.headers?.find((item) => item.name.toLowerCase() === header)?.value ?? '';
 
-export const connectGmail = async (config: { address: string; clientId: string; clientSecret: string; refreshToken: string }) => {
+const getSender = (part: MessagePart): string => {
+    const from = getHeader(part, 'from');
+    return (/<([^<>]+)>\s*$/.exec(from)?.[1] ?? from).trim().toLowerCase();
+};
+
+const classifyBill = (part: MessagePart) => {
+    const from = getSender(part);
+    const subject = getHeader(part, 'subject');
+    if (from === electricitySender && /сч[её]т бытовых потребителей/iu.test(subject)) {
+        return { meter: 'electricity', subject, payload: part } as const;
+    }
+    if (from === gasSender && /плат[её]жный документ на оплату газа/iu.test(subject)) {
+        return { meter: 'gas', subject, payload: part } as const;
+    }
+    return null;
+};
+
+export const getBillMessage = (payload: MessagePart, forwarder?: string) => {
+    const direct = classifyBill(payload);
+    if (direct || !forwarder || getSender(payload) !== forwarder) return direct;
+
+    const attached = (payload.parts ?? [])
+        .filter((part) => part.mimeType === 'message/rfc822')
+        .flatMap((part) => part.parts ?? [])
+        .map(classifyBill)
+        .filter((part) => part !== null);
+    return attached.length === 1 ? attached[0]! : null;
+};
+
+export const connectGmail = async (config: { address: string; clientId: string; clientSecret: string; refreshToken: string; forwarder?: string }) => {
     const response = await fetch('https://oauth2.googleapis.com/token', {
         method: 'POST',
         redirect: 'error',
@@ -62,7 +91,7 @@ export const connectGmail = async (config: { address: string; clientId: string; 
         let pageToken: string | undefined;
         do {
             const params = new URLSearchParams({
-                q: `newer_than:120d {from:${electricitySender} from:${gasSender}}`,
+                q: `newer_than:120d {from:${electricitySender} from:${gasSender}${config.forwarder ? ` (from:${config.forwarder} has:attachment)` : ''}}`,
                 maxResults: '100',
             });
             if (pageToken) params.set('pageToken', pageToken);
