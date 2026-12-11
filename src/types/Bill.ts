@@ -7,6 +7,12 @@ export const billInputSchema = z.object({
     usage: z.number().nonnegative().nullable(),
 });
 
-export const billSchema = billInputSchema.extend({ id: z.string().min(1) });
+export const billSchema = billInputSchema.extend({
+    id: z.string().min(1),
+    sourceId: z
+        .string()
+        .regex(/^[a-f0-9]{64}$/)
+        .optional(),
+});
 export type BillInput = z.output<typeof billInputSchema>;
 export type Bill = z.output<typeof billSchema>;

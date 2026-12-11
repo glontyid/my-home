@@ -28,17 +28,19 @@
 import { reactive, ref } from 'vue';
 import JournalDialog from '../JournalDialog/JournalDialog.vue';
 import { meterList, meters } from '../../data/meters';
+import type { ImportedBill } from '../../types/ImportedBill';
 import type { Bill, BillInput } from '../../types/Bill';
 
-const props = defineProps<{ bill?: Bill; input?: BillInput; save: (bill: Bill) => string | undefined }>();
+const props = defineProps<{ bill?: Bill; input?: BillInput; draft?: ImportedBill; save: (bill: Bill) => string | undefined }>();
 const emit = defineEmits<{ close: [] }>();
-const initial = props.bill ?? props.input;
-const title = props.bill ? 'Редактировать счёт' : props.input ? 'Проверить счёт перед сохранением' : 'Добавить счёт';
+const initial = props.draft ?? props.bill ?? props.input;
+const title = props.draft || props.input ? 'Проверить счёт перед сохранением' : props.bill ? 'Редактировать счёт' : 'Добавить счёт';
+const initialAmount = initial?.amountKopecks ?? props.bill?.amountKopecks;
 const form = reactive({
     meter: initial?.meter ?? 'electricity',
     month: initial?.month ?? '',
-    amount: initial ? initial.amountKopecks / 100 : '',
-    usage: initial?.usage ?? '',
+    amount: initialAmount === undefined ? '' : initialAmount / 100,
+    usage: initial?.usage ?? props.bill?.usage ?? '',
 });
 const error = ref<string>();
 
@@ -46,6 +48,7 @@ const submit = (): void => {
     if (form.amount === '') return;
     error.value = props.save({
         id: props.bill?.id ?? '',
+        sourceId: props.draft?.id ?? props.bill?.sourceId,
         meter: form.meter,
         month: form.month,
         amountKopecks: Math.round(Number(form.amount) * 100),

@@ -1,0 +1,17 @@
+[Unit]
+Description=Import utility bills from a dedicated Gmail mailbox
+Wants=network-online.target
+After=network-online.target
+ConditionPathExists=/etc/my-home/gmail-bills.env
+
+[Service]
+Type=oneshot
+DynamicUser=yes
+WorkingDirectory=/opt/my-home/app
+EnvironmentFile=/etc/my-home/app.env
+EnvironmentFile=/etc/my-home/gmail-bills.env
+ExecStart=/opt/my-home/node/bin/node server/billImport/sync.ts
+TimeoutStartSec=10min
+NoNewPrivileges=yes
+ProtectHome=yes
+PrivateTmp=yes

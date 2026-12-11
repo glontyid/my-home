@@ -105,14 +105,20 @@
                     @edit="(meter, reading) => (state.dialog = { type: 'reading', meter, reading })"
                     @remove="(meter, id) => (state.dialog = { type: 'deleteReading', meter, id })"
                 />
-                <BillSection
-                    v-else-if="state.tab === 'bills'"
-                    :bills="data.bills"
-                    :demo="demo"
-                    @edit="(bill) => (state.dialog = { type: 'bill', bill })"
-                    @import="(input) => (state.dialog = { type: 'bill', input })"
-                    @remove="(id) => (state.dialog = { type: 'deleteBill', id })"
-                />
+                <template v-else-if="state.tab === 'bills'">
+                    <BillSection
+                        :bills="data.bills"
+                        :demo="demo"
+                        @edit="(bill) => (state.dialog = { type: 'bill', bill })"
+                        @import="(input) => (state.dialog = { type: 'bill', input })"
+                        @remove="(id) => (state.dialog = { type: 'deleteBill', id })"
+                    />
+                    <ImportedBills
+                        v-if="cloud.enabled && !demo"
+                        :bills="data.bills"
+                        @review="(draft, bill) => (state.dialog = { type: 'bill', draft, bill })"
+                    />
+                </template>
             </template>
             <footer class="footer"><CalendarDays :size="15" /> {{ demo ? 'Демонстрационный журнал' : 'Ручные отметки времени' }}</footer>
         </main>
@@ -145,6 +151,7 @@
         v-else-if="state.dialog?.type === 'bill'"
         :bill="state.dialog.bill"
         :input="state.dialog.input"
+        :draft="state.dialog.draft"
         :save="saveBill"
         @close="state.dialog = null"
     />
@@ -168,6 +175,7 @@ import ExperimentList from './components/Experiments/ExperimentList.vue';
 import MeterSection from './components/Meters/MeterSection.vue';
 import BillSection from './components/Bills/BillSection.vue';
 import BillDialog from './components/Bills/BillDialog.vue';
+import ImportedBills from './components/Bills/ImportedBills.vue';
 import EventDialog from './components/JournalDialog/EventDialog.vue';
 import ExperimentDialog from './components/JournalDialog/ExperimentDialog.vue';
 import JournalDialog from './components/JournalDialog/JournalDialog.vue';
@@ -176,6 +184,7 @@ import { useClock } from './composables/useClock';
 import { useJournal } from './composables/useJournal';
 import { getMonthlyMeterUsage, meterMonthStart } from './helpers/monthlyMeterUsage';
 import { devices } from './data/devices';
+import type { ImportedBill } from './types/ImportedBill';
 import type { Bill, BillInput } from './types/Bill';
 import type { Device, Experiment, JournalEvent, Meter, Reading } from './types/JournalType';
 
@@ -192,7 +201,7 @@ type Dialog =
     | { type: 'event'; event?: JournalEvent }
     | { type: 'experiment'; experiment?: Experiment }
     | { type: 'reading'; meter: Meter; reading?: Reading }
-    | { type: 'bill'; bill?: Bill; input?: BillInput }
+    | { type: 'bill'; bill?: Bill; input?: BillInput; draft?: ImportedBill }
     | { type: 'deleteBill'; id: string }
     | { type: 'deleteEvent'; id: string }
     | { type: 'deleteReading'; meter: Meter; id: string };

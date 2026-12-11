@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import express, { type ErrorRequestHandler } from 'express';
 import { MongoClient } from 'mongodb';
 import { createAuth, type SessionDocument } from './auth.ts';
+import { createBillImportApi, type ImportedBillDocument } from './billImport/api.ts';
 import { createJournalApi, type JournalDocument } from './journalApi.ts';
 
 const { MONGODB_URI, MONGODB_DB = 'boiler_stats', BOILER_USERNAME = 'boiler', BOILER_PASSWORD, PORT = '3000', HOST = '0.0.0.0' } = process.env;
@@ -51,6 +52,7 @@ app.use(auth.requireSession);
 
 const collection = database.collection<JournalDocument>('journals');
 app.use('/api/journal', express.json({ limit: '2mb' }), createJournalApi(collection));
+app.use('/api/bill-imports', createBillImportApi(database.collection<ImportedBillDocument>('imported_bills')));
 app.get(['/', '/index.html'], (_request, response) => {
     response.set('Cache-Control', 'no-store').type('html').send(html);
 });
