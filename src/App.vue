@@ -27,7 +27,8 @@
                     <p v-else-if="state.tab === 'cycles'">Нагрев и простои котла и бойлера</p>
                     <p v-else-if="state.tab === 'history'">Включения, выключения и записанные интервалы</p>
                     <p v-else-if="state.tab === 'experiments'">Настройки устройств и сравнение циклов</p>
-                    <p v-else>Расход по месяцам и журнал показаний</p>
+                    <p v-else-if="state.tab === 'meter'">Расход по месяцам и журнал показаний</p>
+                    <p v-else>Начисления за газ и электричество</p>
                 </div>
                 <div class="top-actions">
                     <button class="btn secondary demo" :class="{ enabled: demo }" @click="toggleDemo">
@@ -104,6 +105,14 @@
                     @edit="(meter, reading) => (state.dialog = { type: 'reading', meter, reading })"
                     @remove="(meter, id) => (state.dialog = { type: 'deleteReading', meter, id })"
                 />
+                <BillSection
+                    v-else-if="state.tab === 'bills'"
+                    :bills="data.bills"
+                    :demo="demo"
+                    @edit="(bill) => (state.dialog = { type: 'bill', bill })"
+                    @import="(input) => (state.dialog = { type: 'bill', input })"
+                    @remove="(id) => (state.dialog = { type: 'deleteBill', id })"
+                />
             </template>
             <footer class="footer"><CalendarDays :size="15" /> {{ demo ? 'Демонстрационный журнал' : 'Ручные отметки времени' }}</footer>
         </main>
@@ -132,6 +141,13 @@
         :save="saveReading"
         @close="state.dialog = null"
     />
+    <BillDialog
+        v-else-if="state.dialog?.type === 'bill'"
+        :bill="state.dialog.bill"
+        :input="state.dialog.input"
+        :save="saveBill"
+        @close="state.dialog = null"
+    />
     <JournalDialog v-else-if="state.dialog" title="Удалить запись?" @close="state.dialog = null">
         <p>После удаления статистика пересчитается.</p>
         <div class="dialog-actions">
@@ -143,13 +159,15 @@
 
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue';
-import { Activity, CalendarDays, Flame, FlaskConical, Gauge, History, LayoutDashboard } from '@lucide/vue';
+import { Activity, CalendarDays, Flame, FlaskConical, Gauge, History, LayoutDashboard, ReceiptText } from '@lucide/vue';
 import JournalStorage from './components/JournalStorage.vue';
 import Overview from './components/Overview/Overview.vue';
 import CycleSection from './components/Overview/CycleSection.vue';
 import EventHistory from './components/History/EventHistory.vue';
 import ExperimentList from './components/Experiments/ExperimentList.vue';
 import MeterSection from './components/Meters/MeterSection.vue';
+import BillSection from './components/Bills/BillSection.vue';
+import BillDialog from './components/Bills/BillDialog.vue';
 import EventDialog from './components/JournalDialog/EventDialog.vue';
 import ExperimentDialog from './components/JournalDialog/ExperimentDialog.vue';
 import JournalDialog from './components/JournalDialog/JournalDialog.vue';
@@ -158,6 +176,7 @@ import { useClock } from './composables/useClock';
 import { useJournal } from './composables/useJournal';
 import { getMonthlyMeterUsage, meterMonthStart } from './helpers/monthlyMeterUsage';
 import { devices } from './data/devices';
+import type { Bill, BillInput } from './types/Bill';
 import type { Device, Experiment, JournalEvent, Meter, Reading } from './types/JournalType';
 
 const tabs = [
@@ -166,12 +185,15 @@ const tabs = [
     { id: 'history', name: 'История', icon: History },
     { id: 'experiments', name: 'Эксперименты', icon: FlaskConical },
     { id: 'meter', name: 'Счётчики', icon: Gauge },
+    { id: 'bills', name: 'Счета', icon: ReceiptText },
 ] as const;
 type Tab = (typeof tabs)[number]['id'];
 type Dialog =
     | { type: 'event'; event?: JournalEvent }
     | { type: 'experiment'; experiment?: Experiment }
     | { type: 'reading'; meter: Meter; reading?: Reading }
+    | { type: 'bill'; bill?: Bill; input?: BillInput }
+    | { type: 'deleteBill'; id: string }
     | { type: 'deleteEvent'; id: string }
     | { type: 'deleteReading'; meter: Meter; id: string };
 
@@ -210,6 +232,8 @@ const {
     saveReading,
     removeEvent,
     removeReading,
+    saveBill,
+    removeBill,
 } = useJournal();
 
 const currentMeterMonth = computed(() => meterMonthStart(now.value));
@@ -268,6 +292,8 @@ const remove = (): void => {
         removeEvent(current.id);
     } else if (current?.type === 'deleteReading') {
         removeReading({ meter: current.meter, id: current.id });
+    } else if (current?.type === 'deleteBill') {
+        removeBill(current.id);
     }
     state.dialog = null;
 };

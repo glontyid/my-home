@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { billSchema } from './Bill.ts';
 
 const device = z.enum(['gas', 'electric']);
 const reading = z.object({ id: z.string().min(1), at: z.number().int().nonnegative(), value: z.number().nonnegative() });
@@ -27,6 +28,7 @@ export const journalSchema = z.object({
     ),
     readings: z.array(reading),
     electricityReadings: z.array(reading).default([]),
+    bills: z.array(billSchema).default([]),
     active: z.object({ gas: z.string(), electric: z.string() }),
 });
 

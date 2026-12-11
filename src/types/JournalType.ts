@@ -1,3 +1,5 @@
+import type { Bill } from './Bill';
+
 export type Device = 'gas' | 'electric';
 export type JournalEvent = {
     id: string;
@@ -23,5 +25,6 @@ export type Journal = {
     experiments: Experiment[];
     readings: Reading[];
     electricityReadings: Reading[];
+    bills: Bill[];
     active: Record<Device, string>;
 };

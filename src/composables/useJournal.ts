@@ -4,6 +4,7 @@ import { journalSchema } from '../types/JournalSnapshot';
 import { demoJournal } from '../data/demoJournal';
 import { getLatestEvent } from '../helpers/cycleStatistics';
 import { chronological } from '../helpers/time';
+import { billSchema, type Bill } from '../types/Bill';
 import type { Device, Experiment, Journal, JournalEvent, Meter, Reading } from '../types/JournalType';
 
 const storageKey = 'boiler-stats.v1';
@@ -27,6 +28,8 @@ type JournalState = {
     saveExperiment: (experiment: Experiment) => void;
     setActiveExperiment: (device: Device, id: string) => void;
     saveReading: (arg: { meter: Meter; reading: Reading }) => string | undefined;
+    saveBill: SaveRecord<Bill>;
+    removeBill: (id: string) => void;
     removeEvent: (id: string) => void;
     removeReading: (arg: { meter: Meter; id: string }) => void;
     cloud: ReturnType<typeof useCloudJournal>;
@@ -50,7 +53,7 @@ const saveRecord = <T extends { id: string }>(arg: { items: Array<T>; item: T })
 export const useJournal = (): JournalState => {
     const storageError = ref('');
     const loadJournal = (): Journal => {
-        const empty: Journal = { events: [], experiments: [], readings: [], electricityReadings: [], active: { gas: '', electric: '' } };
+        const empty: Journal = { events: [], experiments: [], readings: [], electricityReadings: [], bills: [], active: { gas: '', electric: '' } };
 
         try {
             const saved = localStorage.getItem(storageKey);
@@ -58,8 +61,7 @@ export const useJournal = (): JournalState => {
                 return empty;
             }
 
-            const stored = JSON.parse(saved) as Omit<Journal, 'electricityReadings'> & Partial<Pick<Journal, 'electricityReadings'>>;
-            return { ...stored, electricityReadings: stored.electricityReadings ?? [] };
+            return journalSchema.parse(JSON.parse(saved));
         } catch {
             storageError.value = 'Не удалось прочитать локальный журнал.';
             return empty;
@@ -148,9 +150,25 @@ export const useJournal = (): JournalState => {
         journal.value[field] = journal.value[field].filter((reading) => reading.id !== arg.id);
     };
 
+    const saveBill: SaveRecord<Bill> = (bill) => {
+        const { success, data } = billSchema.safeParse({ ...bill, id: bill.id || makeId() });
+        if (!success) return 'Проверьте месяц, сумму и расход.';
+        const { bills } = journal.value;
+        if (bills.some((item) => item.id !== data.id && item.meter === data.meter && item.month === data.month)) {
+            return 'Счёт за этот месяц уже есть. Его можно отредактировать в списке.';
+        }
+
+        saveRecord({ items: bills, item: data });
+        return undefined;
+    };
+
+    const removeBill = (id: string): void => {
+        journal.value.bills = journal.value.bills.filter((bill) => bill.id !== id);
+    };
+
     const hasData = computed(() => {
-        const { events, experiments, readings, electricityReadings } = journal.value;
-        return events.length + experiments.length + readings.length + electricityReadings.length > 0;
+        const { events, experiments, readings, electricityReadings, bills } = journal.value;
+        return events.length + experiments.length + readings.length + electricityReadings.length + bills.length > 0;
     });
 
     const downloadJournal = (): void => {
@@ -197,6 +215,8 @@ export const useJournal = (): JournalState => {
         saveExperiment,
         setActiveExperiment,
         saveReading,
+        saveBill,
+        removeBill,
         removeEvent,
         removeReading,
     };

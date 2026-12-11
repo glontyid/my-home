@@ -5,7 +5,7 @@ export const demoUtcOffsetHours = 4;
 export const demoDate = Date.parse('2026-12-05T10:39:00+04:00');
 
 export const demoJournal = (): Journal => {
-    const result: Journal = { events: [], experiments: [], readings: [], electricityReadings: [], active: { gas: '', electric: '' } };
+    const result: Journal = { events: [], experiments: [], readings: [], electricityReadings: [], bills: [], active: { gas: '', electric: '' } };
     result.experiments = [
         {
             id: 'pump1',
