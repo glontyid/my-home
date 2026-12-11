@@ -5,7 +5,7 @@
                 <span class="logo"><Flame :size="23" /></span>
                 <span>Мой дом<small>ЖУРНАЛ ДОМА</small></span>
             </button>
-            <nav aria-label="Разделы">
+            <nav aria-label="Разделы" :style="{ '--tab-count': tabs.length }">
                 <button
                     v-for="item in tabs"
                     :key="item.id"
@@ -23,7 +23,8 @@
             <header class="top">
                 <div class="heading">
                     <h1>{{ currentTab?.name }}</h1>
-                    <p v-if="state.tab === 'overview'">Ручной учёт работы котла и бойлера</p>
+                    <p v-if="state.tab === 'overview'">Работа устройств и расход по счётчикам</p>
+                    <p v-else-if="state.tab === 'cycles'">Нагрев и простои котла и бойлера</p>
                     <p v-else-if="state.tab === 'history'">Включения, выключения и записанные интервалы</p>
                     <p v-else-if="state.tab === 'experiments'">Настройки устройств и сравнение циклов</p>
                     <p v-else>Расход по месяцам и журнал показаний</p>
@@ -60,20 +61,27 @@
 
             <template v-if="demo || !cloud.enabled || cloud.journal.value !== null">
                 <Overview
-                    v-show="state.tab === 'overview'"
+                    v-if="state.tab === 'overview'"
+                    :data="data"
+                    :demo="demo"
+                    :now="now"
+                    :currentMonth="currentMonth"
+                    :message="state.message"
+                    @record="record"
+                />
+                <CycleSection
+                    v-else-if="state.tab === 'cycles'"
                     :data="data"
                     :demo="demo"
                     :now="now"
                     :device="state.selectedDevice"
                     :days="state.days"
-                    :gasMonth="monthlyUsage.gas.at(-1)?.usage ?? null"
-                    :message="state.message"
-                    @record="record"
+                    :gasMonth="currentMonth.gas.usage"
                     @selectDevice="state.selectedDevice = $event"
                     @selectDays="state.days = $event"
                 />
                 <EventHistory
-                    v-if="state.tab === 'history'"
+                    v-else-if="state.tab === 'history'"
                     v-model="state.historyDevice"
                     :data="data"
                     :demo="demo"
@@ -135,9 +143,10 @@
 
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue';
-import { CalendarDays, Flame, FlaskConical, Gauge, History, LayoutDashboard } from '@lucide/vue';
+import { Activity, CalendarDays, Flame, FlaskConical, Gauge, History, LayoutDashboard } from '@lucide/vue';
 import JournalStorage from './components/JournalStorage.vue';
 import Overview from './components/Overview/Overview.vue';
+import CycleSection from './components/Overview/CycleSection.vue';
 import EventHistory from './components/History/EventHistory.vue';
 import ExperimentList from './components/Experiments/ExperimentList.vue';
 import MeterSection from './components/Meters/MeterSection.vue';
@@ -153,6 +162,7 @@ import type { Device, Experiment, JournalEvent, Meter, Reading } from './types/J
 
 const tabs = [
     { id: 'overview', name: 'Обзор', icon: LayoutDashboard },
+    { id: 'cycles', name: 'Циклы', icon: Activity },
     { id: 'history', name: 'История', icon: History },
     { id: 'experiments', name: 'Эксперименты', icon: FlaskConical },
     { id: 'meter', name: 'Счётчики', icon: Gauge },
@@ -210,6 +220,11 @@ const monthlyUsage = computed(() => {
         electricity: getMonthlyMeterUsage({ readings: readingsByMeter.value.electricity, now: asOf }),
     };
 });
+
+const currentMonth = computed(() => ({
+    gas: monthlyUsage.value.gas.at(-1)!,
+    electricity: monthlyUsage.value.electricity.at(-1)!,
+}));
 
 const importError = ref('');
 const readJournalFile = async (file: File): Promise<void> => {

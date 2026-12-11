@@ -22,7 +22,7 @@
                             <span
                                 class="bar-fill"
                                 :class="{ estimated: month.usage.estimated }"
-                                :style="{ height: (month.usage[props.metric] / maxValue) * 100 + '%' }"
+                                :style="{ height: (month.usage.total / maxValue) * 100 + '%' }"
                             ></span>
                         </button>
                         <span v-else class="month-missing" aria-label="Нет данных">—</span>
@@ -45,12 +45,11 @@ const props = defineProps<{
     title: string;
     unit: string;
     months: ReadonlyArray<MeterMonth>;
-    metric: 'total' | 'dailyAverage';
 }>();
 
 const activeMonth = ref<number>();
 const hasUsage = computed(() => props.months.some((month) => month.usage !== null));
-const peak = computed(() => Math.max(...props.months.map((month) => month.usage?.[props.metric] ?? 0)));
+const peak = computed(() => Math.max(...props.months.map((month) => month.usage?.total ?? 0)));
 const maxValue = computed(() => peak.value || 1);
 const selectedMonth = computed(
     () => props.months.find((month) => month.start === activeMonth.value && month.usage) ?? props.months.filter((month) => month.usage).at(-1)
@@ -59,7 +58,7 @@ const selectedMonth = computed(
 const describe = (month: MeterMonth): string => {
     const usage = month.usage;
     if (!usage) return formatMeterMonth(month.start);
-    const value = formatNumber(usage[props.metric], 3);
+    const value = formatNumber(usage.total, 3);
     return `${formatMeterMonth(month.start)} · ${usage.estimated ? '≈ ' : ''}${value} ${props.unit}`;
 };
 </script>

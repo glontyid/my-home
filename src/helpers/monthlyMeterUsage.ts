@@ -1,9 +1,10 @@
 import type { Reading } from '../types/JournalType';
-import { hour } from './time';
+
+export type MeterUsagePoint = { at: number; total: number };
 
 export type MeterUsage = {
     total: number;
-    dailyAverage: number;
+    points: ReadonlyArray<MeterUsagePoint>;
     from: number;
     through: number;
     estimated: boolean;
@@ -18,7 +19,6 @@ export type MeterMonth = {
 const monthsToShow = 6;
 const monthLabel = new Intl.DateTimeFormat('ru-RU', { month: 'long', year: 'numeric' });
 const shortMonthLabel = new Intl.DateTimeFormat('ru-RU', { month: 'short' });
-const durationOfDay = 24 * hour;
 
 export const meterMonthStart = (at: number): number => {
     const date = new Date(at);
@@ -35,6 +35,7 @@ export const getMonthlyMeterUsage = (arg: { readings: ReadonlyArray<Reading>; no
         const offset = current.getMonth() - monthsToShow + 1 + index;
         const start = new Date(current.getFullYear(), offset, 1).getTime();
         const end = Math.min(new Date(current.getFullYear(), offset + 1, 1).getTime(), arg.now);
+        const points: Array<MeterUsagePoint> = [];
         let total = 0;
         let covered = 0;
         let from: number | undefined;
@@ -58,6 +59,7 @@ export const getMonthlyMeterUsage = (arg: { readings: ReadonlyArray<Reading>; no
             covered += overlap;
             // Allocate an interval that straddles a month boundary by elapsed time.
             total += change * (overlap / elapsed);
+            points.push({ at: through, total });
             estimated ||= change > 0 && overlap < elapsed;
         }
 
@@ -68,7 +70,7 @@ export const getMonthlyMeterUsage = (arg: { readings: ReadonlyArray<Reading>; no
                     ? null
                     : {
                           total,
-                          dailyAverage: total / (covered / durationOfDay),
+                          points,
                           from,
                           through,
                           estimated,

@@ -148,8 +148,8 @@ textarea { resize: vertical; }
   .brand { padding: 0; }
   .brand small, .sidebar-foot { display: none; }
   .logo { width: 36px; height: 36px; flex-basis: 36px; border-radius: 9px; }
-  .sidebar nav { position: fixed; bottom: 0; left: 0; right: 0; z-index: 3; margin: 0; padding: 5px 6px max(5px, env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; background: #141825; border-top: 1px solid var(--edge); }
-  .sidebar nav button { justify-content: center; text-align: center; flex-direction: column; gap: 4px; padding: 5px 2px; font-size: clamp(.62rem, 2.6vw, .81rem); line-height: 1.05; min-height: 51px; }
+  .sidebar nav { position: fixed; bottom: 0; left: 0; right: 0; z-index: 3; margin: 0; padding: 5px 6px max(5px, env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(var(--tab-count), minmax(0, 1fr)); gap: 3px; background: #141825; border-top: 1px solid var(--edge); }
+  .sidebar nav button { justify-content: center; text-align: center; flex-direction: column; gap: 4px; padding: 5px 2px; font-size: clamp(.55rem, 2.3vw, .79rem); line-height: 1.05; min-height: 51px; }
   main { padding: 23px 15px calc(81px + env(safe-area-inset-bottom)); }
 }
 @media (max-width: 560px) {

@@ -27,21 +27,9 @@
             </div>
         </section>
 
-        <div class="month-charts">
-            <MonthlyMeterChart :key="selectedMeter + '-total'" title="Расход по месяцам" :unit="unit" :months="months" metric="total" />
-            <MonthlyMeterChart
-                :key="selectedMeter + '-average'"
-                title="Средний расход в день"
-                :unit="unit + '/сут'"
-                :months="months"
-                metric="dailyAverage"
-            />
-        </div>
-        <p v-if="months.some((month) => month.usage)" class="coverage chart-note">
-            Среднее за сутки рассчитано по времени между замерами.
-            <span v-if="months.some((month) => month.usage?.estimated)">
-                ≈ Часть расхода на границе месяца распределена пропорционально времени.
-            </span>
+        <MonthlyMeterChart :key="selectedMeter" class="monthly-history" title="Расход по месяцам" :unit="unit" :months="months" />
+        <p v-if="months.some((month) => month.usage?.estimated)" class="coverage chart-note">
+            ≈ Часть расхода на границе месяца распределена пропорционально времени.
         </p>
 
         <MeterReadings
@@ -84,10 +72,7 @@ const unit = computed(() => meters[selectedMeter.value].unit);
     margin-bottom: 12px;
 }
 
-.month-charts {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
+.monthly-history {
     margin: 12px 0;
 }
 
@@ -96,11 +81,5 @@ const unit = computed(() => meters[selectedMeter.value].unit);
 }
 .chart-note {
     margin: 0 0 12px;
-}
-
-@media (max-width: 720px) {
-    .month-charts {
-        grid-template-columns: 1fr;
-    }
 }
 </style>
