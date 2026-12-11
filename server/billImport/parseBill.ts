@@ -1,4 +1,4 @@
-import type { Meter } from '../../src/types/JournalType.ts';
+import type { BillService } from '../../src/types/Bill.ts';
 
 const months = [
     'январ[ья]',
@@ -63,7 +63,22 @@ const parseGasStatement = (text: string, month: string) => {
     return { month, amountKopecks, usage: usage !== null && Number.isFinite(usage) && usage >= 0 ? usage : null };
 };
 
-export const parseDocument = (text: string, meter: Meter) => {
+const housingPeriodPattern = new RegExp(`^[ \t]*(${months.join('|')})[ \t]+(20\\d{2})\\b`, 'imu');
+const housingTotalPattern = new RegExp(`^[ \t]*к[ \t]+оплате[ \t]+(${numeric})`, 'imu');
+
+const parseHousingStatement = (text: string, subject: string) => {
+    const month = parsePeriod(subject);
+    const printedPeriod = housingPeriodPattern.exec(text);
+    const printedMonth = printedPeriod && parsePeriod(`за ${printedPeriod[1]} ${printedPeriod[2]}`);
+    const total = housingTotalPattern.exec(text)?.[1];
+    if (!month || (printedMonth && printedMonth !== month) || total === undefined) return null;
+
+    const amountKopecks = Math.round(parseNumber(total) * 100);
+    return Number.isSafeInteger(amountKopecks) ? { month, amountKopecks, usage: null } : null;
+};
+
+export const parseDocument = (text: string, meter: BillService, subject = '') => {
+    if (meter === 'housing') return parseHousingStatement(text, subject);
     const month = parsePeriod(text);
     if (!month) return null;
     if (meter === 'gas' && /единый лицевой счет|02\.\s*газоснабжение/iu.test(text)) return parseGasStatement(text, month);

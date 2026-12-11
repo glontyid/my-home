@@ -97,14 +97,14 @@ const sync = async (): Promise<void> => {
                 const parsed = [];
                 for (const part of parts.filter((part) => part.mimeType === 'application/pdf').slice(0, 8)) {
                     const bytes = await gmail.attachment(message.id, part);
-                    const bill = bytes && parseDocument(await readPdf(bytes), meter);
+                    const bill = bytes && parseDocument(await readPdf(bytes), meter, subject);
                     if (bill) parsed.push(bill);
                 }
                 if (!parsed.length && meter === 'gas') {
                     const plain = parts.find((part) => part.mimeType === 'text/plain')?.body?.data;
                     const url = plain ? gasPdfUrl(Buffer.from(plain, 'base64url').toString('utf8')) : null;
                     const bytes = url && (await downloadGasPdf(url));
-                    const bill = bytes && parseDocument(await readPdf(bytes), meter);
+                    const bill = bytes && parseDocument(await readPdf(bytes), meter, subject);
                     if (bill) parsed.push(bill);
                 }
                 const choices = [...new Map(parsed.map((bill) => [JSON.stringify(bill), bill])).values()];

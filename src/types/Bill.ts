@@ -1,7 +1,10 @@
 import { z } from 'zod';
 
+export const billServiceSchema = z.enum(['gas', 'electricity', 'housing']);
+export type BillService = z.output<typeof billServiceSchema>;
+
 export const billInputSchema = z.object({
-    meter: z.enum(['gas', 'electricity']),
+    meter: billServiceSchema,
     month: z.string().regex(/^[1-9]\d{3}-(0[1-9]|1[0-2])$/),
     amountKopecks: z.number().int(),
     usage: z.number().nonnegative().nullable(),

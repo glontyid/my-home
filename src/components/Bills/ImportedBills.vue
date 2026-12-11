@@ -10,7 +10,7 @@
         <ul v-else>
             <li v-for="item in visible" :key="item.id">
                 <div>
-                    <h3>{{ meters[item.meter].label }} · {{ item.month ? formatBillMonth(item.month) : 'Месяц нужно указать' }}</h3>
+                    <h3>{{ billServices[item.meter].label }} · {{ item.month ? formatBillMonth(item.month) : 'Месяц нужно указать' }}</h3>
                     <p v-if="item.amountKopecks !== null">{{ formatBillAmount(item.amountKopecks) }}</p>
                     <p v-if="item.issue === 'document'">Проверьте квитанцию в Gmail и добавьте недостающие данные.</p>
                     <p v-if="item.issue === 'multiple'">В письме несколько разных счетов. Сверьте нужную квитанцию в Gmail.</p>
@@ -27,7 +27,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue';
-import { meters } from '../../data/meters';
+import { billServices } from '../../data/billServices';
 import { formatBillAmount, formatBillMonth } from '../../helpers/formatBill';
 import type { Bill } from '../../types/Bill';
 import type { ImportedBill } from '../../types/ImportedBill';

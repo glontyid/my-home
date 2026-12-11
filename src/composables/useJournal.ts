@@ -151,7 +151,7 @@ export const useJournal = (): JournalState => {
     };
 
     const saveBill: SaveRecord<Bill> = (bill) => {
-        const { success, data } = billSchema.safeParse({ ...bill, id: bill.id || makeId() });
+        const { success, data } = billSchema.safeParse({ ...bill, id: bill.id || makeId(), usage: bill.meter === 'housing' ? null : bill.usage });
         if (!success) return 'Проверьте месяц, сумму и расход.';
         const { bills } = journal.value;
         if (bills.some((item) => item.id !== data.id && item.meter === data.meter && item.month === data.month)) {

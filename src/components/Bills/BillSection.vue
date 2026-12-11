@@ -15,8 +15,10 @@
         <ul v-else class="bill-list">
             <li v-for="bill in ordered" :key="bill.id" class="bill">
                 <div>
-                    <h3>{{ meters[bill.meter].label }} · {{ formatBillMonth(bill.month) }}</h3>
-                    <p v-if="bill.usage !== null">{{ formatNumber(bill.usage, 3) }} {{ meters[bill.meter].unit }}</p>
+                    <h3>{{ billServices[bill.meter].label }} · {{ formatBillMonth(bill.month) }}</h3>
+                    <p v-if="bill.usage !== null && billServices[bill.meter].unit">
+                        {{ formatNumber(bill.usage, 3) }} {{ billServices[bill.meter].unit }}
+                    </p>
                 </div>
                 <strong>{{ formatBillAmount(bill.amountKopecks) }}</strong>
                 <div v-if="!props.demo" class="bill-actions">
@@ -31,7 +33,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { Pencil, Plus, Trash2 } from '@lucide/vue';
-import { meters } from '../../data/meters';
+import { billServices } from '../../data/billServices';
 import { formatNumber } from '../../helpers/format';
 import { formatBillAmount, formatBillMonth } from '../../helpers/formatBill';
 import { billInputSchema, type Bill, type BillInput } from '../../types/Bill';

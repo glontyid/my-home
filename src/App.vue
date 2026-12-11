@@ -28,7 +28,7 @@
                     <p v-else-if="state.tab === 'history'">Включения, выключения и записанные интервалы</p>
                     <p v-else-if="state.tab === 'experiments'">Настройки устройств и сравнение циклов</p>
                     <p v-else-if="state.tab === 'meter'">Расход по месяцам и журнал показаний</p>
-                    <p v-else>Начисления за газ и электричество</p>
+                    <p v-else>Начисления за газ, электричество и квартплату</p>
                 </div>
                 <div class="top-actions">
                     <button class="btn secondary demo" :class="{ enabled: demo }" @click="toggleDemo">

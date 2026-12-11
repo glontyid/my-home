@@ -1,8 +1,8 @@
-import type { Meter } from './JournalType';
+import type { BillService } from './Bill';
 
 export type ImportedBill = {
     id: string;
-    meter: Meter;
+    meter: BillService;
     month: string | null;
     amountKopecks: number | null;
     usage: number | null;

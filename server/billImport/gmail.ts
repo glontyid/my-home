@@ -3,6 +3,7 @@ import { maxPdfBytes } from './pdf.ts';
 
 export const electricitySender = 'billing@samaraenergo.ru';
 export const gasSender = 'no-reply.samara@epd.online';
+export const housingSender = 'no-reply@kvp24.ru';
 const baseUrl = 'https://gmail.googleapis.com/gmail/v1/users/me/';
 const bodySchema = z.object({ attachmentId: z.string().optional(), data: z.string().optional(), size: z.number().int().nonnegative() });
 const headerSchema = z.object({ name: z.string(), value: z.string() });
@@ -41,6 +42,9 @@ const classifyBill = (part: MessagePart) => {
     }
     if (from === gasSender && /плат[её]жный документ на оплату газа/iu.test(subject)) {
         return { meter: 'gas', subject, payload: part } as const;
+    }
+    if (from === housingSender && /^пд\s+за\s+/iu.test(subject.trim())) {
+        return { meter: 'housing', subject, payload: part } as const;
     }
     return null;
 };
@@ -91,7 +95,7 @@ export const connectGmail = async (config: { address: string; clientId: string; 
         let pageToken: string | undefined;
         do {
             const params = new URLSearchParams({
-                q: `newer_than:120d {from:${electricitySender} from:${gasSender}${config.forwarder ? ` (from:${config.forwarder} has:attachment)` : ''}}`,
+                q: `newer_than:120d {from:${electricitySender} from:${gasSender} from:${housingSender}${config.forwarder ? ` (from:${config.forwarder} has:attachment)` : ''}}`,
                 maxResults: '100',
             });
             if (pageToken) params.set('pageToken', pageToken);
