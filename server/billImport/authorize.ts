@@ -64,6 +64,7 @@ try {
         code_challenge: createHash('sha256').update(verifier).digest('base64url'),
     }).toString();
     console.log(`Откройте ссылку и подтвердите доступ для отдельного ящика:\n${auth}`);
+    const code = await codeReceived;
     const result = await fetch('https://oauth2.googleapis.com/token', {
         method: 'POST',
         redirect: 'error',
@@ -71,7 +72,7 @@ try {
         body: new URLSearchParams({
             client_id: installed.client_id,
             client_secret: installed.client_secret,
-            code: await codeReceived,
+            code,
             code_verifier: verifier,
             grant_type: 'authorization_code',
             redirect_uri: redirect,
