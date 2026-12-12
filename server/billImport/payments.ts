@@ -29,7 +29,10 @@ export const getInvoiceAccount = (text: string, meter: BillService): string | nu
     const pattern = {
         electricity: new RegExp(`номер лицевого сч[её]та[^\\n]*\\n(?:[^\\n]*\\n){0,3}^[ \\t]*(${accountDigits})[ \\t]*$`, 'imu'),
         housing: new RegExp(`укажите свой лицевой сч[её]т[ \\t\\n]+(${accountDigits})\\b`, 'iu'),
-        gas: new RegExp(`^[^\\n]*межрегионгаз[ \\t]+самара[^\\n]*?[ \\t]{2,}(${accountDigits})[ \\t]{2,}`, 'imu'),
+        gas: new RegExp(
+            `получатель платежа[^\\n]*лицевой сч[её]т[^\\n]*\\n[^\\n]*межрегионгаз[ \\t]+самара[^\\n]*\\n(?:[^\\n]*\\n){0,2}[^\\n]*?[ \\t]{3,}(${accountDigits})[ \\t]{3,}${money}[ \\t]*$`,
+            'imu'
+        ),
     }[meter];
     const account = pattern.exec(text)?.[1];
     return account ? accountKey(meter, account) : null;

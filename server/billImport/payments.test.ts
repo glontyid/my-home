@@ -53,6 +53,15 @@ test('a gas sales receipt is accepted, a refund is not', () => {
         '1 891.00',
         '2026-09-27 09:25:59.000000+03:00',
     ].join('\n');
-    assert.equal(parsePayment(gas, 'gas')?.amountKopecks, 189100);
+    const parsed = parsePayment(gas, 'gas');
+    assert.equal(parsed?.amountKopecks, 189100);
+    const statement = [
+        'Единый лицевой счет: 991002003004',
+        'Получатель платежа                     Лицевой счет               Сумма к оплате',
+        'ООО Газпром межрегионгаз Самара, ИНН 0300030003, КПП 040004004, р/с',
+        '40801782203215982315 в Банке',
+        'БИК 012345678                           111222333355               1 891,00',
+    ].join('\n');
+    assert.equal(getInvoiceAccount(statement, 'gas'), parsed?.accountKey);
     assert.equal(parsePayment(gas.replace('Приход', 'Возврат прихода'), 'gas'), null);
 });
