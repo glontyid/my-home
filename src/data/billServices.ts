@@ -1,7 +1,7 @@
 import { meters } from './meters';
-import { billServiceSchema, type BillService } from '../types/Bill';
+import type { BillService } from '../types/Bill';
 
-export const billServiceList = billServiceSchema.options;
+export const billServiceList = ['housing', 'gas', 'electricity'] as const satisfies readonly BillService[];
 
 export const billServices = {
     ...meters,

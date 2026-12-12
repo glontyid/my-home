@@ -68,6 +68,10 @@
                     :now="now"
                     :currentMonth="currentMonth"
                     :message="state.message"
+                    :imports="billImports.items.value"
+                    :billsLoading="billImports.loading.value"
+                    :billsError="billImports.error.value"
+                    @openBills="openBills"
                     @record="record"
                 />
                 <CycleSection
@@ -107,6 +111,8 @@
                 />
                 <BillsPage
                     v-else-if="state.tab === 'bills'"
+                    v-model="state.billService"
+                    :mail="billImports"
                     :bills="data.bills"
                     :demo="demo"
                     :cloud="cloud.enabled"
@@ -163,7 +169,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue';
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 import { Activity, CalendarDays, Flame, FlaskConical, Gauge, History, LayoutDashboard, ReceiptText } from '@lucide/vue';
 import JournalStorage from './components/JournalStorage.vue';
 import Overview from './components/Overview/Overview.vue';
@@ -177,6 +183,7 @@ import EventDialog from './components/JournalDialog/EventDialog.vue';
 import ExperimentDialog from './components/JournalDialog/ExperimentDialog.vue';
 import JournalDialog from './components/JournalDialog/JournalDialog.vue';
 import ReadingDialog from './components/JournalDialog/ReadingDialog.vue';
+import { useBillImports } from './composables/useBillImports';
 import { useClock } from './composables/useClock';
 import { useJournal } from './composables/useJournal';
 import { getMonthlyMeterUsage, meterMonthStart } from './helpers/monthlyMeterUsage';
@@ -207,6 +214,7 @@ const state = reactive<{
     tab: Tab;
     selectedDevice: Device;
     selectedMeter: Meter;
+    billService: BillService;
     historyDevice: Device | 'all';
     days: number;
     message: string;
@@ -215,6 +223,7 @@ const state = reactive<{
     tab: 'overview',
     selectedDevice: 'electric',
     selectedMeter: 'gas',
+    billService: 'housing',
     historyDevice: 'all',
     days: 7,
     message: '',
@@ -243,6 +252,19 @@ const {
     setBillPaid,
 } = useJournal();
 
+const billImports = useBillImports();
+const refreshBillImports = (): void => {
+    if (cloud.enabled && cloud.journal.value && !demo.value && (state.tab === 'overview' || state.tab === 'bills')) {
+        void billImports.load();
+    }
+};
+const refreshVisibleBills = (): void => {
+    if (!document.hidden) refreshBillImports();
+};
+watch([() => state.tab, () => cloud.journal.value !== null, demo], refreshBillImports, { immediate: true });
+onMounted(() => document.addEventListener('visibilitychange', refreshVisibleBills));
+onUnmounted(() => document.removeEventListener('visibilitychange', refreshVisibleBills));
+
 const currentMeterMonth = computed(() => meterMonthStart(now.value));
 const monthlyUsage = computed(() => {
     const asOf = Math.max(currentMeterMonth.value, Date.now());
@@ -270,6 +292,11 @@ const navigate = (next: Tab): void => {
     state.tab = next;
     state.message = '';
     window.scrollTo(0, 0);
+};
+
+const openBills = (service: BillService): void => {
+    state.billService = service;
+    navigate('bills');
 };
 
 const toggleDemo = (): void => {

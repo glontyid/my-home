@@ -1,8 +1,11 @@
 <template>
-    <p class="payment-status" :class="{ paid: props.paid || props.payment?.status === 'paid' }">
+    <span
+        class="payment-status"
+        :class="{ paid: props.paid || props.payment?.status === 'paid', review: !props.paid && props.payment?.status === 'review' }"
+    >
         <CircleCheck v-if="props.paid || props.payment?.status === 'paid'" :size="15" />
         {{ label }}
-    </p>
+    </span>
 </template>
 
 <script setup lang="ts">
@@ -30,5 +33,8 @@ const label = computed(() => {
 }
 .paid {
     color: var(--mint);
+}
+.review {
+    color: var(--orange);
 }
 </style>

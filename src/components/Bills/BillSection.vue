@@ -46,9 +46,10 @@ import { Pencil, Plus, Trash2 } from '@lucide/vue';
 import ReceiptLink from './ReceiptLink.vue';
 import BillPaymentStatus from './BillPaymentStatus.vue';
 import { billServices } from '../../data/billServices';
+import { getBillPayment } from '../../helpers/billPayment';
 import { formatNumber } from '../../helpers/format';
 import { formatBillAmount, formatBillMonth } from '../../helpers/formatBill';
-import type { ImportedBill, ImportedBillPayment } from '../../types/ImportedBill';
+import type { ImportedBill } from '../../types/ImportedBill';
 import { billInputSchema, type Bill, type BillInput } from '../../types/Bill';
 
 const props = defineProps<{ bills: ReadonlyArray<Bill>; imports: ReadonlyArray<ImportedBill>; demo: boolean; cloud: boolean }>();
@@ -56,12 +57,7 @@ const emit = defineEmits<{ edit: [bill?: Bill]; import: [input: BillInput]; remo
 const error = ref('');
 const ordered = computed(() => [...props.bills].sort((a, b) => b.month.localeCompare(a.month)));
 
-const paymentFor = (bill: Bill): ImportedBillPayment | undefined => {
-    const source = props.imports.find((item) => item.id === bill.sourceId);
-    if (!source || source.meter !== bill.meter || source.month !== bill.month) return;
-    if (source.amountKopecks === bill.amountKopecks) return source.payment;
-    if (source.payment) return { status: 'review' };
-};
+const paymentFor = (bill: Bill) => getBillPayment(bill, props.imports);
 
 const readBillFile = async (event: Event): Promise<void> => {
     const input = event.target as HTMLInputElement;

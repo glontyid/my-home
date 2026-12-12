@@ -2,7 +2,7 @@
     <div>
         <div class="segmented bill-tabs" role="group" aria-label="Категории счетов">
             <button
-                v-for="category in categories"
+                v-for="category in billServiceList"
                 :key="category"
                 type="button"
                 :aria-pressed="service === category"
@@ -14,7 +14,7 @@
         </div>
         <BillSection
             :bills="bills"
-            :imports="imports"
+            :imports="props.mail.items.value"
             :demo="props.demo"
             :cloud="props.cloud"
             @edit="(bill) => emit('edit', bill, service)"
@@ -24,23 +24,24 @@
         />
         <ImportedBills
             v-if="props.cloud && !props.demo"
-            :bills="bills"
+            :bills="props.bills"
             :service="service"
-            @loaded="imports = $event"
+            :mail="props.mail"
             @review="(draft, existing) => emit('review', draft, existing)"
         />
     </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 import BillSection from './BillSection.vue';
 import ImportedBills from './ImportedBills.vue';
-import { billServices } from '../../data/billServices';
+import type { BillImports } from '../../composables/useBillImports';
+import { billServiceList, billServices } from '../../data/billServices';
 import type { Bill, BillInput, BillService } from '../../types/Bill';
 import type { ImportedBill } from '../../types/ImportedBill';
 
-const props = defineProps<{ bills: ReadonlyArray<Bill>; demo: boolean; cloud: boolean }>();
+const props = defineProps<{ bills: ReadonlyArray<Bill>; demo: boolean; cloud: boolean; mail: BillImports }>();
 const emit = defineEmits<{
     edit: [bill: Bill | undefined, service: BillService];
     import: [input: BillInput];
@@ -48,9 +49,7 @@ const emit = defineEmits<{
     setPaid: [id: string, paid: boolean];
     review: [draft: ImportedBill, existing?: Bill];
 }>();
-const categories = ['housing', 'gas', 'electricity'] as const satisfies readonly BillService[];
-const service = ref<BillService>(categories[0]);
-const imports = ref<ReadonlyArray<ImportedBill>>([]);
+const service = defineModel<BillService>({ required: true });
 const bills = computed(() => props.bills.filter((bill) => bill.meter === service.value));
 </script>
 
