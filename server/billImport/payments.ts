@@ -25,6 +25,11 @@ const accountKey = (meter: BillService, number: string): string =>
         .update(meter + ':' + number)
         .digest('hex');
 
+export const getHousingSubjectAccount = (subject: string): string | null => {
+    const account = new RegExp(`для лицевого сч[её]та\\s+(${accountDigits})\\b`, 'iu').exec(subject)?.[1];
+    return account ? accountKey('housing', account) : null;
+};
+
 export const getInvoiceAccount = (text: string, meter: BillService): string | null => {
     const pattern = {
         electricity: new RegExp(`номер лицевого сч[её]та[^\\n]*\\n(?:[^\\n]*\\n){0,3}^[ \\t]*(${accountDigits})[ \\t]*$`, 'imu'),

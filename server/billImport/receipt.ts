@@ -1,5 +1,6 @@
 import type { ImportedBillDocument } from './api.ts';
 import { billMessageKey, connectGmail, gasPdfUrl, getBillMessage, getGmailConfig, pdfParts } from './gmail.ts';
+import { getHousingSubjectAccount } from './payments.ts';
 import { parseDocument } from './parseBill.ts';
 import { isPdf, readPdf } from './pdf.ts';
 
@@ -30,6 +31,10 @@ export const loadReceipt = async (record: ImportedBillDocument): Promise<Receipt
         if (parts.length === 1) return { pdf };
         const parsed = parseDocument(await readPdf(pdf), bill.meter, bill.subject);
         if (parsed && parsed.month === record.month && parsed.amountKopecks === record.amountKopecks && parsed.usage === record.usage) return { pdf };
+    }
+
+    if (bill.meter === 'housing' && getHousingSubjectAccount(bill.subject) && !parts.length) {
+        return { url: new URL('https://lk.kvp24.ru/receipts') };
     }
 
     const url = bill.meter === 'gas' ? gasPdfUrl(bill.payload) : null;

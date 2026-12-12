@@ -11,8 +11,8 @@ import {
     listParts,
     pdfParts,
 } from './gmail.ts';
-import { getInvoiceAccount, parsePayment, paymentEmailText, type PaymentDocument } from './payments.ts';
-import { parseDocument, parsePeriod } from './parseBill.ts';
+import { getHousingSubjectAccount, getInvoiceAccount, parsePayment, paymentEmailText, type PaymentDocument } from './payments.ts';
+import { parseDocument, parseHousingEmail, parsePeriod } from './parseBill.ts';
 import { maxPdfBytes, readPdf } from './pdf.ts';
 
 const gasDocumentRedirectOrigin = 'https://xn----etbe3ard.xn--80ahmohdapg.xn--80asehdb';
@@ -118,6 +118,12 @@ const sync = async (): Promise<void> => {
                     const text = bytes ? await readPdf(bytes) : '';
                     const bill = parseDocument(text, meter, subject);
                     if (bill) parsed.push({ ...bill, accountKey: getInvoiceAccount(text, meter) });
+                }
+                if (!parsed.length && meter === 'housing') {
+                    const accountKey = getHousingSubjectAccount(subject);
+                    const html = listParts(payload).find((part) => part.mimeType === 'text/html')?.body?.data;
+                    const bill = html && accountKey && parseHousingEmail(paymentEmailText(Buffer.from(html, 'base64url').toString('utf8')), subject);
+                    if (bill) parsed.push({ ...bill, accountKey });
                 }
                 if (!parsed.length && meter === 'gas') {
                     const url = gasPdfUrl(payload);

@@ -77,6 +77,14 @@ const parseHousingStatement = (text: string, subject: string) => {
     return Number.isSafeInteger(amountKopecks) ? { month, amountKopecks, usage: null } : null;
 };
 
+export const parseHousingEmail = (text: string, subject: string) => {
+    const month = parsePeriod(subject);
+    const total = new RegExp(`^сумма к оплате с уч[её]том задолженности:\\s*(${numeric})`, 'imu').exec(text)?.[1];
+    if (!month || total === undefined) return null;
+    const amountKopecks = Math.round(parseNumber(total) * 100);
+    return Number.isSafeInteger(amountKopecks) ? { month, amountKopecks, usage: null } : null;
+};
+
 export const parseDocument = (text: string, meter: BillService, subject = '') => {
     if (meter === 'housing') return parseHousingStatement(text, subject);
     const month = parsePeriod(text);

@@ -45,7 +45,7 @@ const classifyBill = (part: MessagePart) => {
     if (from === gasSender && /плат[её]жный документ на оплату газа/iu.test(subject)) {
         return { meter: 'gas', subject, payload: part } as const;
     }
-    if (from === housingSender && /^пд\s+за\s+/iu.test(subject.trim())) {
+    if (from === housingSender && /^(?:пд|плат[её]жный документ)\s+за\s+/iu.test(subject.trim())) {
         return { meter: 'housing', subject, payload: part } as const;
     }
     return null;

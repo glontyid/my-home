@@ -66,3 +66,21 @@ test('a gas sales receipt is accepted, a refund is not', () => {
     assert.equal(getInvoiceAccount(statement, 'gas'), parsed?.accountKey);
     assert.equal(parsePayment(gas.replace('Приход', 'Возврат прихода'), 'gas'), null);
 });
+
+test('older KVP24 emails match by the account in the subject and the amount due in the message', async () => {
+    const { getHousingSubjectAccount } = await import('./payments.ts');
+    const { parseHousingEmail } = await import('./parseBill.ts');
+    const { getBillMessage } = await import('./gmail.ts');
+    const subject = 'Платежный документ за ноябрь 2026 для лицевого счета 111222333 от управляющей организации';
+    const headers = [
+        { name: 'From', value: 'no-reply@kvp24.ru' },
+        { name: 'Subject', value: subject },
+    ];
+    assert.equal(getBillMessage({ headers })?.meter, 'housing');
+    assert.equal(getHousingSubjectAccount(subject), bill.accountKey);
+    assert.deepEqual(parseHousingEmail('Сумма к оплате с учетом задолженности:\n1447.00\nруб.', subject), {
+        month: '2026-11',
+        amountKopecks: 144700,
+        usage: null,
+    });
+});
