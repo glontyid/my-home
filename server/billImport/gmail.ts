@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { maxPdfBytes } from './pdf.ts';
 
@@ -61,7 +62,41 @@ export const getBillMessage = (payload: MessagePart, forwarder?: string) => {
     return attached.length === 1 ? attached[0]! : null;
 };
 
-export const connectGmail = async (config: { address: string; clientId: string; clientSecret: string; refreshToken: string; forwarder?: string }) => {
+type GmailConfig = { address: string; clientId: string; clientSecret: string; refreshToken: string; forwarder?: string };
+
+export const getGmailConfig = (): GmailConfig | null => {
+    const { GMAIL_BILLS_ADDRESS, GMAIL_BILLS_CLIENT_ID, GMAIL_BILLS_CLIENT_SECRET, GMAIL_BILLS_REFRESH_TOKEN, GMAIL_BILLS_FORWARDER } = process.env;
+    if (!GMAIL_BILLS_ADDRESS || !GMAIL_BILLS_CLIENT_ID || !GMAIL_BILLS_CLIENT_SECRET || !GMAIL_BILLS_REFRESH_TOKEN) return null;
+    const forwarder = GMAIL_BILLS_FORWARDER?.trim().toLowerCase();
+    if (forwarder && !/^[a-z0-9._%+-]+@[a-z0-9.-]+$/.test(forwarder)) return null;
+
+    return {
+        address: GMAIL_BILLS_ADDRESS,
+        clientId: GMAIL_BILLS_CLIENT_ID,
+        clientSecret: GMAIL_BILLS_CLIENT_SECRET,
+        refreshToken: GMAIL_BILLS_REFRESH_TOKEN,
+        forwarder,
+    };
+};
+
+export const billMessageKey = (address: string, id: string): string => createHash('sha256').update(address).update(':').update(id).digest('hex');
+
+export const pdfParts = (payload: MessagePart): MessagePart[] =>
+    listParts(payload)
+        .filter((part) => part.mimeType === 'application/pdf')
+        .slice(0, 8);
+
+export const gasPdfUrl = (payload: MessagePart): URL | null => {
+    const plain = listParts(payload).find((part) => part.mimeType === 'text/plain')?.body?.data;
+    if (!plain) return null;
+    const text = Buffer.from(plain, 'base64url').toString('utf8');
+    const match = /скачать\s+платежный\s+документ\s*\[?(https:\/\/[^\s\]<>]+)/iu.exec(text);
+    if (!match) return null;
+    const url = URL.parse(match[1]!);
+    return url?.origin === 'https://u.epd.online' && !url.username && !url.password ? url : null;
+};
+
+export const connectGmail = async (config: GmailConfig) => {
     const response = await fetch('https://oauth2.googleapis.com/token', {
         method: 'POST',
         redirect: 'error',
@@ -91,11 +126,13 @@ export const connectGmail = async (config: { address: string; clientId: string; 
         throw Error('Токен Gmail принадлежит другому ящику.');
     }
 
-    const list = async function* (): AsyncGenerator<string> {
+    const list = async function* (around?: Date): AsyncGenerator<string> {
+        const timestamp = around && Math.floor(around.getTime() / 1000);
+        const window = timestamp ? `after:${timestamp - 86400} before:${timestamp + 86400}` : 'newer_than:120d';
         let pageToken: string | undefined;
         do {
             const params = new URLSearchParams({
-                q: `newer_than:120d {from:${electricitySender} from:${gasSender} from:${housingSender}${config.forwarder ? ` (from:${config.forwarder} has:attachment)` : ''}}`,
+                q: `${window} {from:${electricitySender} from:${gasSender} from:${housingSender}${config.forwarder ? ` (from:${config.forwarder} has:attachment)` : ''}}`,
                 maxResults: '100',
             });
             if (pageToken) params.set('pageToken', pageToken);

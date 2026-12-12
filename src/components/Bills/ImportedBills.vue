@@ -17,6 +17,7 @@
                     <p v-if="existingBill(item)">За этот месяц уже есть счёт. Можно сверить его с квитанцией.</p>
                 </div>
                 <div class="actions">
+                    <ReceiptLink :sourceId="item.id" />
                     <button class="btn primary" type="button" @click="emit('review', item, existingBill(item))">Проверить</button>
                     <button class="btn secondary" type="button" :disabled="dismissing.has(item.id)" @click="dismiss(item.id)">Скрыть</button>
                 </div>
@@ -27,12 +28,13 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue';
+import ReceiptLink from './ReceiptLink.vue';
 import { billServices } from '../../data/billServices';
 import { formatBillAmount, formatBillMonth } from '../../helpers/formatBill';
-import type { Bill } from '../../types/Bill';
+import type { Bill, BillService } from '../../types/Bill';
 import type { ImportedBill } from '../../types/ImportedBill';
 
-const props = defineProps<{ bills: ReadonlyArray<Bill> }>();
+const props = defineProps<{ bills: ReadonlyArray<Bill>; service: BillService }>();
 const emit = defineEmits<{ review: [draft: ImportedBill, existing?: Bill] }>();
 const endpoint = '/api/bill-imports';
 const items = ref<ImportedBill[]>([]);
@@ -43,6 +45,7 @@ const existingBill = (draft: ImportedBill): Bill | undefined => props.bills.find
 const visible = computed(() => {
     const seen = new Set<string>();
     return items.value.filter((draft) => {
+        if (draft.meter !== props.service) return false;
         const bill = existingBill(draft);
         if (props.bills.some((item) => item.sourceId === draft.id)) return false;
         if (bill && bill.amountKopecks === draft.amountKopecks && bill.usage === draft.usage) return false;

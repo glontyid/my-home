@@ -29,15 +29,21 @@ import { reactive, ref } from 'vue';
 import JournalDialog from '../JournalDialog/JournalDialog.vue';
 import { billServiceList, billServices } from '../../data/billServices';
 import type { ImportedBill } from '../../types/ImportedBill';
-import type { Bill, BillInput } from '../../types/Bill';
+import type { Bill, BillInput, BillService } from '../../types/Bill';
 
-const props = defineProps<{ bill?: Bill; input?: BillInput; draft?: ImportedBill; save: (bill: Bill) => string | undefined }>();
+const props = defineProps<{
+    bill?: Bill;
+    input?: BillInput;
+    draft?: ImportedBill;
+    service?: BillService;
+    save: (bill: Bill) => string | undefined;
+}>();
 const emit = defineEmits<{ close: [] }>();
 const initial = props.draft ?? props.bill ?? props.input;
 const title = props.draft || props.input ? 'Проверить счёт перед сохранением' : props.bill ? 'Редактировать счёт' : 'Добавить счёт';
 const initialAmount = initial?.amountKopecks ?? props.bill?.amountKopecks;
 const form = reactive({
-    meter: initial?.meter ?? 'electricity',
+    meter: initial?.meter ?? props.service ?? 'electricity',
     month: initial?.month ?? '',
     amount: initialAmount === undefined ? '' : initialAmount / 100,
     usage: initial?.usage ?? props.bill?.usage ?? '',

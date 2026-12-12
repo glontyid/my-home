@@ -1,19 +1,10 @@
-import { createHash } from 'node:crypto';
 import { MongoClient } from 'mongodb';
 import type { ImportedBillDocument } from './api.ts';
-import { connectGmail, getBillMessage, listParts } from './gmail.ts';
+import { billMessageKey, connectGmail, gasPdfUrl, getBillMessage, getGmailConfig, pdfParts } from './gmail.ts';
 import { parseDocument, parsePeriod } from './parseBill.ts';
 import { maxPdfBytes, readPdf } from './pdf.ts';
 
-const gasDocumentOrigin = 'https://u.epd.online';
 const gasDocumentRedirectOrigin = 'https://xn----etbe3ard.xn--80ahmohdapg.xn--80asehdb';
-
-const gasPdfUrl = (plain: string): URL | null => {
-    const match = /скачать\s+платежный\s+документ\s*\[?(https:\/\/[^\s\]<>]+)/iu.exec(plain);
-    if (!match) return null;
-    const url = new URL(match[1]!);
-    return url.origin === gasDocumentOrigin && !url.username && !url.password ? url : null;
-};
 
 const requestGasPdf = async (url: URL): Promise<Response | null> => {
     const signal = AbortSignal.timeout(10000);
@@ -57,52 +48,37 @@ const downloadGasPdf = async (url: URL): Promise<Buffer | null> => {
 };
 
 const sync = async (): Promise<void> => {
-    const {
-        MONGODB_URI,
-        MONGODB_DB = 'boiler_stats',
-        GMAIL_BILLS_ADDRESS,
-        GMAIL_BILLS_CLIENT_ID,
-        GMAIL_BILLS_CLIENT_SECRET,
-        GMAIL_BILLS_REFRESH_TOKEN,
-        GMAIL_BILLS_FORWARDER,
-    } = process.env;
-    if (!MONGODB_URI || !GMAIL_BILLS_ADDRESS || !GMAIL_BILLS_CLIENT_ID || !GMAIL_BILLS_CLIENT_SECRET || !GMAIL_BILLS_REFRESH_TOKEN) {
-        throw Error('Не настроен отдельный почтовый ящик для импорта счетов.');
-    }
-    const forwarder = GMAIL_BILLS_FORWARDER?.trim().toLowerCase();
-    if (forwarder && !/^[a-z0-9._%+-]+@[a-z0-9.-]+$/.test(forwarder)) {
-        throw Error('Некорректный адрес отправителя для ручной пересылки.');
-    }
-    const gmail = await connectGmail({
-        address: GMAIL_BILLS_ADDRESS,
-        clientId: GMAIL_BILLS_CLIENT_ID,
-        clientSecret: GMAIL_BILLS_CLIENT_SECRET,
-        refreshToken: GMAIL_BILLS_REFRESH_TOKEN,
-        forwarder,
-    });
+    const { MONGODB_URI, MONGODB_DB = 'boiler_stats' } = process.env;
+    const config = getGmailConfig();
+    if (!MONGODB_URI || !config) throw Error('Не настроен отдельный почтовый ящик для импорта счетов.');
+    const gmail = await connectGmail(config);
     const client = new MongoClient(MONGODB_URI, { serverSelectionTimeoutMS: 10000 });
     try {
         const collection = client.db(MONGODB_DB).collection<ImportedBillDocument>('imported_bills');
         let added = 0;
         let failed = 0;
         for await (const id of gmail.list()) {
-            const fingerprint = createHash('sha256').update(GMAIL_BILLS_ADDRESS).update(':').update(id).digest('hex');
+            const fingerprint = billMessageKey(config.address, id);
             try {
-                if (await collection.findOne({ _id: fingerprint }, { projection: { _id: 1 } })) continue;
+                const existing = await collection.findOne({ _id: fingerprint }, { projection: { sourceMessageId: 1 } });
+                if (existing) {
+                    if (!existing.sourceMessageId) {
+                        await collection.updateOne({ _id: fingerprint, sourceMessageId: { $exists: false } }, { $set: { sourceMessageId: id } });
+                    }
+                    continue;
+                }
                 const message = await gmail.message(id);
-                const source = getBillMessage(message.payload, forwarder);
+                const source = getBillMessage(message.payload, config.forwarder);
                 if (!source) continue;
                 const { meter, subject, payload } = source;
-                const parts = listParts(payload);
                 const parsed = [];
-                for (const part of parts.filter((part) => part.mimeType === 'application/pdf').slice(0, 8)) {
+                for (const part of pdfParts(payload)) {
                     const bytes = await gmail.attachment(message.id, part);
                     const bill = bytes && parseDocument(await readPdf(bytes), meter, subject);
                     if (bill) parsed.push(bill);
                 }
                 if (!parsed.length && meter === 'gas') {
-                    const plain = parts.find((part) => part.mimeType === 'text/plain')?.body?.data;
-                    const url = plain ? gasPdfUrl(Buffer.from(plain, 'base64url').toString('utf8')) : null;
+                    const url = gasPdfUrl(payload);
                     const bytes = url && (await downloadGasPdf(url));
                     const bill = bytes && parseDocument(await readPdf(bytes), meter, subject);
                     if (bill) parsed.push(bill);
@@ -118,6 +94,7 @@ const sync = async (): Promise<void> => {
                             amountKopecks: bill?.amountKopecks ?? null,
                             usage: bill?.usage ?? null,
                             issue: choices.length > 1 ? 'multiple' : bill ? null : 'document',
+                            sourceMessageId: id,
                             receivedAt: new Date(message.internalDate),
                         },
                     },

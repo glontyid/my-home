@@ -3,8 +3,10 @@ import { spawn } from 'node:child_process';
 export const maxPdfBytes = 4 * 1024 * 1024;
 const maxTextBytes = 512 * 1024;
 
+export const isPdf = (data: Buffer): boolean => data.length <= maxPdfBytes && data.subarray(0, 5).toString('ascii') === '%PDF-';
+
 export const readPdf = (pdf: Buffer): Promise<string> => {
-    if (pdf.length > maxPdfBytes || pdf.subarray(0, 5).toString('ascii') !== '%PDF-') {
+    if (!isPdf(pdf)) {
         return Promise.resolve('');
     }
 

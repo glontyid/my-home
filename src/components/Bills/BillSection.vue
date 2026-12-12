@@ -22,6 +22,7 @@
                 </div>
                 <strong>{{ formatBillAmount(bill.amountKopecks) }}</strong>
                 <div v-if="!props.demo" class="bill-actions">
+                    <ReceiptLink v-if="props.cloud && bill.sourceId" :sourceId="bill.sourceId" />
                     <button class="icon-btn" type="button" aria-label="Редактировать счёт" @click="emit('edit', bill)"><Pencil :size="17" /></button>
                     <button class="icon-btn" type="button" aria-label="Удалить счёт" @click="emit('remove', bill.id)"><Trash2 :size="17" /></button>
                 </div>
@@ -33,12 +34,13 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { Pencil, Plus, Trash2 } from '@lucide/vue';
+import ReceiptLink from './ReceiptLink.vue';
 import { billServices } from '../../data/billServices';
 import { formatNumber } from '../../helpers/format';
 import { formatBillAmount, formatBillMonth } from '../../helpers/formatBill';
 import { billInputSchema, type Bill, type BillInput } from '../../types/Bill';
 
-const props = defineProps<{ bills: ReadonlyArray<Bill>; demo: boolean }>();
+const props = defineProps<{ bills: ReadonlyArray<Bill>; demo: boolean; cloud: boolean }>();
 const emit = defineEmits<{ edit: [bill?: Bill]; import: [input: BillInput]; remove: [id: string] }>();
 const error = ref('');
 const ordered = computed(() => [...props.bills].sort((a, b) => b.month.localeCompare(a.month)));
