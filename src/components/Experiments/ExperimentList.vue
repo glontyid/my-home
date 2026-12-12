@@ -41,7 +41,9 @@ const props = defineProps<{ data: Journal; demo: boolean }>();
 const emit = defineEmits<{ edit: [experiment?: Experiment]; activate: [device: Device, id: string] }>();
 
 const comparison = computed(() => {
-    const allIntervals = deviceList.flatMap((device) => getCycleIntervals({ events: props.data.events, device }));
+    const allIntervals = deviceList.flatMap((device) =>
+        getCycleIntervals({ events: props.data.events, device, breaks: props.data.measurementBreaks[device] })
+    );
     return new Map(
         props.data.experiments.map((experiment) => [
             experiment.id,

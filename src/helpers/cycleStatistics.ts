@@ -1,10 +1,11 @@
-import type { Device, JournalEvent } from '../types/JournalType';
-import { chronological, hour } from './time';
+import type { Device, JournalEvent, MeasurementBreak } from '../types/JournalType.ts';
+import { chronological, hour } from './time.ts';
 
 export type CycleInterval = {
     start: JournalEvent;
     end: JournalEvent;
     ms: number;
+    startedByObservation?: boolean;
 };
 
 export type CycleStatistics = {
@@ -20,7 +21,15 @@ export type CycleStatistics = {
 export const getLatestEvent = (arg: { events: ReadonlyArray<JournalEvent>; device: Device }): JournalEvent | undefined =>
     chronological(arg.events.filter((event) => event.device === arg.device)).at(-1);
 
-export const getCycleIntervals = (arg: { events: ReadonlyArray<JournalEvent>; device: Device }): Array<CycleInterval> => {
+export const isMeasurementResumed = (event: JournalEvent, breaks: ReadonlyArray<MeasurementBreak>): boolean =>
+    breaks.some((item) => item.resumedAt === event.at);
+
+export const getCycleIntervals = (arg: {
+    events: ReadonlyArray<JournalEvent>;
+    device: Device;
+    breaks?: ReadonlyArray<MeasurementBreak>;
+}): Array<CycleInterval> => {
+    const breaks = arg.breaks ?? [];
     const timeline = chronological(arg.events.filter((event) => event.device === arg.device));
 
     return timeline.slice(1).flatMap((end, index) => {
@@ -29,7 +38,12 @@ export const getCycleIntervals = (arg: { events: ReadonlyArray<JournalEvent>; de
             return [];
         }
 
-        return [{ start, end, ms: end.at - start.at }];
+        const interrupted = breaks.some(
+            ({ endedAt, resumedAt }) => (resumedAt === null || start.at < resumedAt) && (end.at > endedAt || end.at === resumedAt)
+        );
+        if (interrupted) return [];
+
+        return [{ start, end, ms: end.at - start.at, ...(isMeasurementResumed(start, breaks) ? { startedByObservation: true } : {}) }];
     });
 };
 
@@ -44,7 +58,7 @@ export const calculateCycleStatistics = (period: ReadonlyArray<CycleInterval>): 
     const heatingByEnd = new Map(heating.map((interval) => [interval.end.id, interval]));
     const completeCycleDurations = idle.flatMap((pause) => {
         const heat = heatingByEnd.get(pause.start.id);
-        if (heat === undefined || heat.start.forced || pause.start.forced || pause.end.forced) {
+        if (heat === undefined || heat.startedByObservation || heat.start.forced || pause.start.forced || pause.end.forced) {
             return [];
         }
 

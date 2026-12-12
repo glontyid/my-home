@@ -1,6 +1,6 @@
 import { demoDate, demoTimeZone, demoUtcOffsetHours } from '../data/demoJournal';
-import type { JournalEvent } from '../types/JournalType';
-import type { CycleInterval } from './cycleStatistics';
+import type { JournalEvent, MeasurementBreak } from '../types/JournalType';
+import { isMeasurementResumed, type CycleInterval } from './cycleStatistics';
 import { hour } from './time';
 
 const dayOptions = { day: 'numeric', month: 'short' } as const;
@@ -41,9 +41,10 @@ export const getDailyStatistics = (arg: {
     dates: ReadonlyArray<number>;
     period: ReadonlyArray<CycleInterval>;
     events: ReadonlyArray<JournalEvent>;
+    breaks?: ReadonlyArray<MeasurementBreak>;
     demo: boolean;
 }): Array<ChartDay> => {
-    const { dates, period, events, demo } = arg;
+    const { dates, period, events, breaks = [], demo } = arg;
     const formatter = demo ? demoDay : localDay;
 
     return dates.slice(0, -1).map((date, index) => {
@@ -51,7 +52,7 @@ export const getDailyStatistics = (arg: {
         const items = period.filter((item) => item.end.at >= date && item.end.at < end);
         const heat = items.reduce((total, item) => total + (item.start.on ? item.ms : 0), 0);
         const idle = items.reduce((total, item) => total + (item.start.on ? 0 : item.ms), 0);
-        const starts = events.filter((event) => event.on && event.at >= date && event.at < end).length;
+        const starts = events.filter((event) => event.on && event.at >= date && event.at < end && !isMeasurementResumed(event, breaks)).length;
         return { date, label: formatter.format(date), heat, idle, starts };
     });
 };

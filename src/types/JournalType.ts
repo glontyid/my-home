@@ -20,6 +20,7 @@ export type Experiment = {
 };
 export type Meter = 'gas' | 'electricity';
 export type Reading = { id: string; at: number; value: number };
+export type MeasurementBreak = { endedAt: number; resumedAt: number | null };
 export type Journal = {
     events: JournalEvent[];
     experiments: Experiment[];
@@ -27,4 +28,5 @@ export type Journal = {
     electricityReadings: Reading[];
     bills: Bill[];
     active: Record<Device, string>;
+    measurementBreaks: Record<Device, MeasurementBreak[]>;
 };

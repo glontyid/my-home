@@ -23,7 +23,8 @@ type JournalState = {
     demo: Ref<boolean>;
     storageError: Ref<string>;
     readingsByMeter: ComputedRef<Record<Meter, Array<Reading>>>;
-    recordEvent: (arg: { device: Device; on: boolean }) => RecordEventResult;
+    recordEvent: (arg: { device: Device; on: boolean; resume?: boolean }) => RecordEventResult;
+    finishMeasurement: (device: Device) => void;
     saveEvent: SaveRecord<JournalEvent>;
     saveExperiment: (experiment: Experiment) => void;
     setActiveExperiment: (device: Device, id: string) => void;
@@ -54,7 +55,15 @@ const saveRecord = <T extends { id: string }>(arg: { items: Array<T>; item: T })
 export const useJournal = (): JournalState => {
     const storageError = ref('');
     const loadJournal = (): Journal => {
-        const empty: Journal = { events: [], experiments: [], readings: [], electricityReadings: [], bills: [], active: { gas: '', electric: '' } };
+        const empty: Journal = {
+            events: [],
+            experiments: [],
+            readings: [],
+            electricityReadings: [],
+            bills: [],
+            active: { gas: '', electric: '' },
+            measurementBreaks: { gas: [], electric: [] },
+        };
 
         try {
             const saved = localStorage.getItem(storageKey);
@@ -102,20 +111,34 @@ export const useJournal = (): JournalState => {
         return undefined;
     };
 
-    const recordEvent = (arg: { device: Device; on: boolean }): RecordEventResult => {
-        const { device, on } = arg;
-        const latest = getLatestEvent({ events: data.value.events, device });
-        if (demo.value || latest?.on === on) {
+    const recordEvent = (arg: { device: Device; on: boolean; resume?: boolean }): RecordEventResult => {
+        const { device, on, resume = false } = arg;
+        const latest = getLatestEvent({ events: journal.value.events, device });
+        const lastBreak = journal.value.measurementBreaks[device].at(-1);
+        const paused = lastBreak?.resumedAt === null;
+        if (demo.value || paused !== resume || (!resume && latest?.on === on)) {
             return { status: 'ignored' };
         }
 
         const at = Math.floor(Date.now() / 1000) * 1000;
-        if ((latest?.at ?? 0) >= at) {
-            return { status: 'failed', message: 'Уточните время последней записи в истории.' };
+        if ((latest?.at ?? 0) >= at || (paused && at < lastBreak.endedAt)) {
+            return { status: 'failed', message: 'Уточните время последней записи в истории или повторите через секунду.' };
         }
 
         const error = saveEvent({ id: '', device, on, at, experiment: journal.value.active[device], forced: false, note: '' });
-        return error === undefined ? { status: 'recorded' } : { status: 'failed', message: error };
+        if (error !== undefined) return { status: 'failed', message: error };
+        if (paused) lastBreak.resumedAt = at;
+        return { status: 'recorded' };
+    };
+
+    const finishMeasurement = (device: Device): void => {
+        if (demo.value) return;
+        const breaks = journal.value.measurementBreaks[device];
+        if (breaks.at(-1)?.resumedAt === null) return;
+        const latest = getLatestEvent({ events: journal.value.events, device });
+        if (!latest) return;
+        const now = Math.floor(Date.now() / 1000) * 1000;
+        breaks.push({ endedAt: Math.max(latest.at, now), resumedAt: null });
     };
 
     const setActiveExperiment = (device: Device, id: string): void => {
@@ -220,6 +243,7 @@ export const useJournal = (): JournalState => {
         storageError,
         readingsByMeter,
         recordEvent,
+        finishMeasurement,
         saveEvent,
         saveExperiment,
         setActiveExperiment,

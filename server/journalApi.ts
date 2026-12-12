@@ -6,7 +6,15 @@ import { journalSnapshotSchema, type JournalSnapshot } from '../src/types/Journa
 export type JournalDocument = JournalSnapshot & { _id: string };
 
 const journalId = 'boiler-stats';
-const emptyJournal: Journal = { events: [], experiments: [], readings: [], electricityReadings: [], bills: [], active: { gas: '', electric: '' } };
+const emptyJournal: Journal = {
+    events: [],
+    experiments: [],
+    readings: [],
+    electricityReadings: [],
+    bills: [],
+    active: { gas: '', electric: '' },
+    measurementBreaks: { gas: [], electric: [] },
+};
 
 export const createJournalApi = (collection: Collection<JournalDocument>): Router => {
     const router = Router();
@@ -45,11 +53,12 @@ export const createJournalApi = (collection: Collection<JournalDocument>): Route
                 return;
             }
         } else {
-            const { bills: _bills, ...legacyFields } = journal;
-            // A tab with an earlier bundle can still save the fields it knows.
-            const fields = Object.hasOwn(request.body.journal, 'bills')
-                ? { journal }
-                : Object.fromEntries(Object.entries(legacyFields).map(([field, value]) => [`journal.${field}`, value]));
+            // Earlier bundles omit newer fields when they save.
+            const fields = Object.fromEntries(
+                Object.entries(journal)
+                    .filter(([field]) => !['bills', 'measurementBreaks'].includes(field) || Object.hasOwn(request.body.journal, field))
+                    .map(([field, value]) => [`journal.${field}`, value])
+            );
             const result = await collection.updateOne({ _id: journalId, revision }, { $set: fields, $inc: { revision: 1 } });
             if (result.matchedCount === 1) {
                 response.json({ revision: revision + 1 });

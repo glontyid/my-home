@@ -4,6 +4,15 @@ import { billSchema } from './Bill.ts';
 const device = z.enum(['gas', 'electric']);
 const reading = z.object({ id: z.string().min(1), at: z.number().int().nonnegative(), value: z.number().nonnegative() });
 
+const measurementBreaks = z.array(
+    z
+        .object({
+            endedAt: z.number().int().nonnegative(),
+            resumedAt: z.number().int().nonnegative().nullable(),
+        })
+        .refine((item) => item.resumedAt === null || item.resumedAt >= item.endedAt)
+);
+
 export const journalSchema = z.object({
     events: z.array(
         z.object({
@@ -30,6 +39,7 @@ export const journalSchema = z.object({
     electricityReadings: z.array(reading).default([]),
     bills: z.array(billSchema).default([]),
     active: z.object({ gas: z.string(), electric: z.string() }),
+    measurementBreaks: z.object({ gas: measurementBreaks, electric: measurementBreaks }).default(() => ({ gas: [], electric: [] })),
 });
 
 export const journalSnapshotSchema = z.object({

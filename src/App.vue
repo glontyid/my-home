@@ -73,6 +73,8 @@
                     :billsError="billImports.error.value"
                     @openBills="openBills"
                     @record="record"
+                    @finishMeasurement="finish"
+                    @startMeasurement="openMeasurement"
                 />
                 <CycleSection
                     v-else-if="state.tab === 'cycles'"
@@ -159,6 +161,14 @@
         :save="saveBill"
         @close="state.dialog = null"
     />
+    <JournalDialog v-else-if="state.dialog?.type === 'measurement'" title="Начать замер" @close="state.dialog = null">
+        <p>{{ state.dialog.device === 'gas' ? 'Горелка котла сейчас работает?' : 'ТЭН бойлера сейчас работает?' }}</p>
+        <p v-if="measurementError" class="form-error" role="alert">{{ measurementError }}</p>
+        <div class="dialog-actions">
+            <button type="button" class="btn secondary" @click="record(state.dialog.device, false, true)">Выключен</button>
+            <button type="button" class="btn primary" @click="record(state.dialog.device, true, true)">Включён</button>
+        </div>
+    </JournalDialog>
     <JournalDialog v-else-if="state.dialog" title="Удалить запись?" @close="state.dialog = null">
         <p>После удаления статистика пересчитается.</p>
         <div class="dialog-actions">
@@ -206,6 +216,7 @@ type Dialog =
     | { type: 'experiment'; experiment?: Experiment }
     | { type: 'reading'; meter: Meter; reading?: Reading }
     | { type: 'bill'; bill?: Bill; input?: BillInput; draft?: ImportedBill; service?: BillService }
+    | { type: 'measurement'; device: Device }
     | { type: 'deleteBill'; id: string }
     | { type: 'deleteEvent'; id: string }
     | { type: 'deleteReading'; meter: Meter; id: string };
@@ -241,6 +252,7 @@ const {
     storageError,
     readingsByMeter,
     recordEvent,
+    finishMeasurement,
     saveEvent,
     saveExperiment,
     setActiveExperiment,
@@ -307,17 +319,30 @@ const toggleDemo = (): void => {
     navigate('overview');
 };
 
-const record = (device: Device, on: boolean): void => {
-    const result = recordEvent({ device, on });
+const measurementError = ref('');
+const openMeasurement = (device: Device): void => {
+    measurementError.value = '';
+    state.message = '';
+    state.dialog = { type: 'measurement', device };
+};
+
+const finish = (device: Device): void => {
+    finishMeasurement(device);
+    state.message = '';
+};
+
+const record = (device: Device, on: boolean, resume = false): void => {
+    const result = recordEvent({ device, on, resume });
     if (result.status === 'failed') {
-        state.message = result.message;
+        if (resume) measurementError.value = result.message;
+        else state.message = result.message;
         return;
     }
-    if (result.status === 'ignored') {
-        return;
-    }
+    if (result.status === 'ignored') return;
+
     refresh();
-    state.message = devices[device] + (on ? ' — включение записано' : ' — выключение записано');
+    if (resume) state.dialog = null;
+    state.message = resume ? 'Замер начат' : devices[device] + (on ? ' — включение записано' : ' — выключение записано');
 };
 
 const remove = (): void => {

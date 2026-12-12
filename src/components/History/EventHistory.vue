@@ -20,7 +20,7 @@
                 <span class="device-icon" :class="event.device"><component :is="deviceIcons[event.device]" :size="20" /></span>
                 <div class="row-main">
                     <strong
-                        >{{ event.on ? 'Включение' : 'Выключение' }} <small> · {{ devices[event.device] }}</small></strong
+                        >{{ eventLabel(event) }} <small> · {{ devices[event.device] }}</small></strong
                     >
                     <p>{{ formatDateTime(event.at, props.demo) }} · {{ experimentName(event.experiment) }}</p>
                     <p v-if="event.forced || event.note">
@@ -44,7 +44,7 @@ import { computed } from 'vue';
 import { History, Pencil, Plus, Trash2 } from '@lucide/vue';
 import { deviceList, devices } from '../../data/devices';
 import { deviceIcons } from '../../data/deviceIcons';
-import { getCycleIntervals } from '../../helpers/cycleStatistics';
+import { getCycleIntervals, isMeasurementResumed } from '../../helpers/cycleStatistics';
 import { formatDuration, formatDateTime } from '../../helpers/format';
 import { chronological } from '../../helpers/time';
 import type { Device, Journal, JournalEvent } from '../../types/JournalType';
@@ -59,10 +59,19 @@ const intervalByEvent = computed(
     () =>
         new Map(
             deviceList.flatMap((device) =>
-                getCycleIntervals({ events: props.data.events, device }).map((interval) => [interval.end.id, interval] as const)
+                getCycleIntervals({ events: props.data.events, device, breaks: props.data.measurementBreaks[device] }).map(
+                    (interval) => [interval.end.id, interval] as const
+                )
             )
         )
 );
+
+const eventLabel = (event: JournalEvent): string => {
+    if (isMeasurementResumed(event, props.data.measurementBreaks[event.device])) {
+        return event.on ? 'Начало замера · включён' : 'Начало замера · выключен';
+    }
+    return event.on ? 'Включение' : 'Выключение';
+};
 
 const experimentName = (id: string): string => {
     return props.data.experiments.find((item) => item.id === id)?.name ?? 'Без эксперимента';

@@ -16,8 +16,11 @@
                 :latest="latestByDevice[device]"
                 :experiment="props.data.experiments.find((item) => item.id === props.data.active[device])"
                 :now="props.now"
+                :endedAt="endedAt[device]"
                 :demo="props.demo"
                 @record="emit('record', device, $event)"
+                @finish="emit('finishMeasurement', device)"
+                @start="emit('startMeasurement', device)"
             />
         </section>
         <p v-if="props.message" class="feedback" role="status">{{ props.message }}</p>
@@ -70,12 +73,21 @@ const props = defineProps<{
 const emit = defineEmits<{
     record: [device: Device, on: boolean];
     openBills: [service: BillService];
+    finishMeasurement: [device: Device];
+    startMeasurement: [device: Device];
 }>();
 
-const latestByDevice = computed(() => ({
-    gas: getLatestEvent({ events: props.data.events, device: 'gas' }),
-    electric: getLatestEvent({ events: props.data.events, device: 'electric' }),
-}));
+const getEndedAt = (device: Device): number | null => {
+    const latest = props.data.measurementBreaks[device].at(-1);
+    return latest?.resumedAt === null ? latest.endedAt : null;
+};
+const endedAt = computed(() => ({ gas: getEndedAt('gas'), electric: getEndedAt('electric') }));
+const latestForCard = (device: Device) => {
+    const end = endedAt.value[device];
+    const events = end === null ? props.data.events : props.data.events.filter((event) => event.at <= end);
+    return getLatestEvent({ events, device });
+};
+const latestByDevice = computed(() => ({ gas: latestForCard('gas'), electric: latestForCard('electric') }));
 </script>
 
 <style scoped>

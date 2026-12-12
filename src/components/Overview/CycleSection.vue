@@ -55,10 +55,13 @@ const emit = defineEmits<{
 }>();
 
 const events = computed(() => props.data.events.filter((event) => event.device === props.device));
-const deviceIntervals = computed(() => getCycleIntervals({ events: events.value, device: props.device }));
+const breaks = computed(() => props.data.measurementBreaks[props.device]);
+const deviceIntervals = computed(() => getCycleIntervals({ events: events.value, device: props.device, breaks: breaks.value }));
 const today = computed(() => new Date(props.now).setHours(0, 0, 0, 0));
 const dates = computed(() => getDayBoundaries({ now: today.value, days: props.days, demo: props.demo }));
 const period = computed(() => deviceIntervals.value.filter((item) => item.end.at >= dates.value[0]! && item.end.at < dates.value.at(-1)!));
 const summary = computed(() => calculateCycleStatistics(period.value));
-const chart = computed(() => getDailyStatistics({ dates: dates.value, period: period.value, events: events.value, demo: props.demo }));
+const chart = computed(() =>
+    getDailyStatistics({ dates: dates.value, period: period.value, events: events.value, breaks: breaks.value, demo: props.demo })
+);
 </script>
