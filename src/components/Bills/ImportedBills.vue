@@ -11,6 +11,7 @@
             <li v-for="item in visible" :key="item.id">
                 <div>
                     <h3>{{ billServices[item.meter].label }} · {{ item.month ? formatBillMonth(item.month) : 'Месяц нужно указать' }}</h3>
+                    <BillPaymentStatus :payment="item.payment" />
                     <p v-if="item.amountKopecks !== null">{{ formatBillAmount(item.amountKopecks) }}</p>
                     <p v-if="item.issue === 'document'">Проверьте квитанцию в Gmail и добавьте недостающие данные.</p>
                     <p v-if="item.issue === 'multiple'">В письме несколько разных счетов. Сверьте нужную квитанцию в Gmail.</p>
@@ -29,13 +30,14 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue';
 import ReceiptLink from './ReceiptLink.vue';
+import BillPaymentStatus from './BillPaymentStatus.vue';
 import { billServices } from '../../data/billServices';
 import { formatBillAmount, formatBillMonth } from '../../helpers/formatBill';
 import type { Bill, BillService } from '../../types/Bill';
 import type { ImportedBill } from '../../types/ImportedBill';
 
 const props = defineProps<{ bills: ReadonlyArray<Bill>; service: BillService }>();
-const emit = defineEmits<{ review: [draft: ImportedBill, existing?: Bill] }>();
+const emit = defineEmits<{ review: [draft: ImportedBill, existing?: Bill]; loaded: [items: ReadonlyArray<ImportedBill>] }>();
 const endpoint = '/api/bill-imports';
 const items = ref<ImportedBill[]>([]);
 const loading = ref(false);
@@ -64,6 +66,7 @@ const load = async (): Promise<void> => {
         const response = await fetch(endpoint, { cache: 'no-store' });
         if (!response.ok) throw Error();
         items.value = (await response.json()) as ImportedBill[];
+        emit('loaded', items.value);
     } catch {
         error.value = 'Не удалось загрузить список счетов из Gmail.';
     } finally {

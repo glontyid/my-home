@@ -14,16 +14,19 @@
         </div>
         <BillSection
             :bills="bills"
+            :imports="imports"
             :demo="props.demo"
             :cloud="props.cloud"
             @edit="(bill) => emit('edit', bill, service)"
             @import="(input) => emit('import', input)"
             @remove="(id) => emit('remove', id)"
+            @setPaid="(id, paid) => emit('setPaid', id, paid)"
         />
         <ImportedBills
             v-if="props.cloud && !props.demo"
             :bills="bills"
             :service="service"
+            @loaded="imports = $event"
             @review="(draft, existing) => emit('review', draft, existing)"
         />
     </div>
@@ -42,10 +45,12 @@ const emit = defineEmits<{
     edit: [bill: Bill | undefined, service: BillService];
     import: [input: BillInput];
     remove: [id: string];
+    setPaid: [id: string, paid: boolean];
     review: [draft: ImportedBill, existing?: Bill];
 }>();
 const categories = ['housing', 'gas', 'electricity'] as const satisfies readonly BillService[];
 const service = ref<BillService>(categories[0]);
+const imports = ref<ReadonlyArray<ImportedBill>>([]);
 const bills = computed(() => props.bills.filter((bill) => bill.meter === service.value));
 </script>
 

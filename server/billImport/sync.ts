@@ -1,6 +1,17 @@
 import { MongoClient } from 'mongodb';
 import type { ImportedBillDocument } from './api.ts';
-import { billMessageKey, connectGmail, gasPdfUrl, getBillMessage, getGmailConfig, pdfParts } from './gmail.ts';
+import {
+    billMessageKey,
+    connectGmail,
+    gasPdfUrl,
+    getBillMessage,
+    getGmailConfig,
+    getHeader,
+    getPaymentMessage,
+    listParts,
+    pdfParts,
+} from './gmail.ts';
+import { getInvoiceAccount, parsePayment, paymentEmailText, type PaymentDocument } from './payments.ts';
 import { parseDocument, parsePeriod } from './parseBill.ts';
 import { maxPdfBytes, readPdf } from './pdf.ts';
 
@@ -55,36 +66,75 @@ const sync = async (): Promise<void> => {
     const client = new MongoClient(MONGODB_URI, { serverSelectionTimeoutMS: 10000 });
     try {
         const collection = client.db(MONGODB_DB).collection<ImportedBillDocument>('imported_bills');
+        const payments = client.db(MONGODB_DB).collection<PaymentDocument & { sourceMessageId: string }>('imported_payments');
         let added = 0;
+        let paid = 0;
         let failed = 0;
         for await (const id of gmail.list()) {
             const fingerprint = billMessageKey(config.address, id);
             try {
-                const existing = await collection.findOne({ _id: fingerprint }, { projection: { sourceMessageId: 1 } });
-                if (existing) {
-                    if (!existing.sourceMessageId) {
-                        await collection.updateOne({ _id: fingerprint, sourceMessageId: { $exists: false } }, { $set: { sourceMessageId: id } });
+                const existing = await collection.findOne({ _id: fingerprint }, { projection: { sourceMessageId: 1, accountKey: 1 } });
+                if (existing?.sourceMessageId && existing.accountKey !== undefined) continue;
+                if (await payments.findOne({ sourceMessageId: id }, { projection: { _id: 1 } })) continue;
+                const message = await gmail.message(id);
+                const paymentSource = getPaymentMessage(message.payload, config.forwarder);
+                if (paymentSource) {
+                    const { meter, payload } = paymentSource;
+                    let payment: PaymentDocument | null = null;
+                    for (const part of pdfParts(payload)) {
+                        const bytes = await gmail.attachment(message.id, part);
+                        payment = bytes && parsePayment(await readPdf(bytes), meter);
+                        if (payment) break;
+                    }
+                    if (!payment && meter !== 'electricity') {
+                        const parts = listParts(payload);
+                        const html = parts.find((part) => part.mimeType === 'text/html')?.body?.data;
+                        const plain = parts.find((part) => part.mimeType === 'text/plain')?.body?.data;
+                        const body = html
+                            ? paymentEmailText(Buffer.from(html, 'base64url').toString('utf8'))
+                            : plain
+                              ? Buffer.from(plain, 'base64url').toString('utf8')
+                              : '';
+                        payment = parsePayment(body, meter);
+                    }
+                    if (payment) {
+                        const result = await payments.updateOne(
+                            { _id: payment._id },
+                            { $setOnInsert: { ...payment, sourceMessageId: id } },
+                            { upsert: true }
+                        );
+                        paid += result.upsertedCount;
                     }
                     continue;
                 }
-                const message = await gmail.message(id);
                 const source = getBillMessage(message.payload, config.forwarder);
                 if (!source) continue;
                 const { meter, subject, payload } = source;
+                const date = Date.parse(getHeader(payload, 'date'));
+                const issuedAt = Number.isFinite(date) ? new Date(date) : null;
                 const parsed = [];
                 for (const part of pdfParts(payload)) {
                     const bytes = await gmail.attachment(message.id, part);
-                    const bill = bytes && parseDocument(await readPdf(bytes), meter, subject);
-                    if (bill) parsed.push(bill);
+                    const text = bytes ? await readPdf(bytes) : '';
+                    const bill = parseDocument(text, meter, subject);
+                    if (bill) parsed.push({ ...bill, accountKey: getInvoiceAccount(text, meter) });
                 }
                 if (!parsed.length && meter === 'gas') {
                     const url = gasPdfUrl(payload);
                     const bytes = url && (await downloadGasPdf(url));
-                    const bill = bytes && parseDocument(await readPdf(bytes), meter, subject);
-                    if (bill) parsed.push(bill);
+                    const text = bytes ? await readPdf(bytes) : '';
+                    const bill = parseDocument(text, meter, subject);
+                    if (bill) parsed.push({ ...bill, accountKey: getInvoiceAccount(text, meter) });
                 }
                 const choices = [...new Map(parsed.map((bill) => [JSON.stringify(bill), bill])).values()];
                 const bill = choices.length === 1 ? choices[0]! : null;
+                if (existing) {
+                    await collection.updateOne(
+                        { _id: fingerprint },
+                        { $set: { sourceMessageId: id, issuedAt, accountKey: bill?.accountKey ?? null } }
+                    );
+                    continue;
+                }
                 const result = await collection.updateOne(
                     { _id: fingerprint },
                     {
@@ -95,6 +145,8 @@ const sync = async (): Promise<void> => {
                             usage: bill?.usage ?? null,
                             issue: choices.length > 1 ? 'multiple' : bill ? null : 'document',
                             sourceMessageId: id,
+                            issuedAt,
+                            accountKey: bill?.accountKey ?? null,
                             receivedAt: new Date(message.internalDate),
                         },
                     },
@@ -105,7 +157,7 @@ const sync = async (): Promise<void> => {
                 failed += 1;
             }
         }
-        console.log(`Импорт счетов: добавлено ${added}, не удалось обработать ${failed}.`);
+        console.log(`Импорт счетов: добавлено счетов ${added}, чеков ${paid}, не удалось обработать ${failed}.`);
         if (failed) process.exitCode = 1;
     } finally {
         await client.close();

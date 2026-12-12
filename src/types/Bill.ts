@@ -12,6 +12,7 @@ export const billInputSchema = z.object({
 
 export const billSchema = billInputSchema.extend({
     id: z.string().min(1),
+    paid: z.boolean().optional(),
     sourceId: z
         .string()
         .regex(/^[a-f0-9]{64}$/)

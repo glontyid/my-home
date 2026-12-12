@@ -114,6 +114,7 @@
                     @import="(input) => (state.dialog = { type: 'bill', input })"
                     @review="(draft, bill) => (state.dialog = { type: 'bill', draft, bill })"
                     @remove="(id) => (state.dialog = { type: 'deleteBill', id })"
+                    @setPaid="setBillPaid"
                 />
             </template>
             <footer class="footer"><CalendarDays :size="15" /> {{ demo ? 'Демонстрационный журнал' : 'Ручные отметки времени' }}</footer>
@@ -239,6 +240,7 @@ const {
     removeReading,
     saveBill,
     removeBill,
+    setBillPaid,
 } = useJournal();
 
 const currentMeterMonth = computed(() => meterMonthStart(now.value));

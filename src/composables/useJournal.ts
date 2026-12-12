@@ -30,6 +30,7 @@ type JournalState = {
     saveReading: (arg: { meter: Meter; reading: Reading }) => string | undefined;
     saveBill: SaveRecord<Bill>;
     removeBill: (id: string) => void;
+    setBillPaid: (id: string, paid: boolean) => void;
     removeEvent: (id: string) => void;
     removeReading: (arg: { meter: Meter; id: string }) => void;
     cloud: ReturnType<typeof useCloudJournal>;
@@ -158,8 +159,16 @@ export const useJournal = (): JournalState => {
             return 'Счёт за этот месяц уже есть. Его можно отредактировать в списке.';
         }
 
-        saveRecord({ items: bills, item: data });
+        const current = bills.find((item) => item.id === data.id);
+        const paid =
+            current?.month === data.month && current.meter === data.meter && current.amountKopecks === data.amountKopecks ? current.paid : undefined;
+        saveRecord({ items: bills, item: { ...data, paid } });
         return undefined;
+    };
+
+    const setBillPaid = (id: string, paid: boolean): void => {
+        const bill = journal.value.bills.find((item) => item.id === id);
+        if (bill) bill.paid = paid;
     };
 
     const removeBill = (id: string): void => {
@@ -217,6 +226,7 @@ export const useJournal = (): JournalState => {
         saveReading,
         saveBill,
         removeBill,
+        setBillPaid,
         removeEvent,
         removeReading,
     };

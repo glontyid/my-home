@@ -1,30 +1,37 @@
 import { Router } from 'express';
 import type { Collection } from 'mongodb';
 import type { ImportedBill } from '../../src/types/ImportedBill.ts';
+import { matchBillPayments, type PaymentDocument } from './payments.ts';
 import { loadReceipt } from './receipt.ts';
 
-export type ImportedBillDocument = Omit<ImportedBill, 'id'> & {
+export type ImportedBillDocument = Omit<ImportedBill, 'id' | 'payment'> & {
     _id: string;
     receivedAt: Date;
     dismissed?: boolean;
     sourceMessageId?: string;
+    accountKey?: string | null;
+    issuedAt?: Date | null;
 };
 
-export const createBillImportApi = (collection: Collection<ImportedBillDocument>): Router => {
+export const createBillImportApi = (collection: Collection<ImportedBillDocument>, payments: Collection<PaymentDocument>): Router => {
     const router = Router();
     router.get('/', async (_request, response) => {
-        const documents = await collection
-            .find({ dismissed: { $ne: true } })
-            .sort({ receivedAt: -1 })
-            .toArray();
-        const bills: ImportedBill[] = documents.map(({ _id, meter, month, amountKopecks, usage, issue }) => ({
-            id: _id,
-            meter,
-            month,
-            amountKopecks,
-            usage,
-            issue,
-        }));
+        const [documents, confirmations] = await Promise.all([
+            collection.find().sort({ receivedAt: -1 }).toArray(),
+            payments.find().sort({ paidAt: 1 }).toArray(),
+        ]);
+        const matched = matchBillPayments(documents, confirmations);
+        const bills: ImportedBill[] = documents
+            .filter((bill) => !bill.dismissed)
+            .map(({ _id, meter, month, amountKopecks, usage, issue }) => ({
+                id: _id,
+                meter,
+                month,
+                amountKopecks,
+                usage,
+                issue,
+                payment: matched.get(_id),
+            }));
         response.json(bills);
     });
     router.get('/:id/receipt', async (request, response) => {

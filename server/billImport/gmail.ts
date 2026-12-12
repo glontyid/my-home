@@ -5,6 +5,7 @@ import { maxPdfBytes } from './pdf.ts';
 export const electricitySender = 'billing@samaraenergo.ru';
 export const gasSender = 'no-reply.samara@epd.online';
 export const housingSender = 'no-reply@kvp24.ru';
+const gasPaymentSender = 'noreply@saby.ru';
 const baseUrl = 'https://gmail.googleapis.com/gmail/v1/users/me/';
 const bodySchema = z.object({ attachmentId: z.string().optional(), data: z.string().optional(), size: z.number().int().nonnegative() });
 const headerSchema = z.object({ name: z.string(), value: z.string() });
@@ -50,17 +51,30 @@ const classifyBill = (part: MessagePart) => {
     return null;
 };
 
-export const getBillMessage = (payload: MessagePart, forwarder?: string) => {
-    const direct = classifyBill(payload);
+const getMessageSource = <T>(payload: MessagePart, classify: (part: MessagePart) => T | null, forwarder?: string): T | null => {
+    const direct = classify(payload);
     if (direct || !forwarder || getSender(payload) !== forwarder) return direct;
 
     const attached = (payload.parts ?? [])
         .filter((part) => part.mimeType === 'message/rfc822')
         .flatMap((part) => part.parts ?? [])
-        .map(classifyBill)
+        .map(classify)
         .filter((part) => part !== null);
     return attached.length === 1 ? attached[0]! : null;
 };
+
+export const getBillMessage = (payload: MessagePart, forwarder?: string) => getMessageSource(payload, classifyBill, forwarder);
+
+const classifyPayment = (payload: MessagePart) => {
+    const from = getSender(payload);
+    const subject = getHeader(payload, 'subject').trim();
+    if (from === electricitySender && /^кассовый чек.*самараэнерго/iu.test(subject)) return { meter: 'electricity', payload } as const;
+    if (from === housingSender && /^подтверждение платежа$/iu.test(subject)) return { meter: 'housing', payload } as const;
+    if (from === gasPaymentSender && /чек.*газпром межрегионгаз самара/iu.test(subject)) return { meter: 'gas', payload } as const;
+    return null;
+};
+
+export const getPaymentMessage = (payload: MessagePart, forwarder?: string) => getMessageSource(payload, classifyPayment, forwarder);
 
 type GmailConfig = { address: string; clientId: string; clientSecret: string; refreshToken: string; forwarder?: string };
 
@@ -132,7 +146,7 @@ export const connectGmail = async (config: GmailConfig) => {
         let pageToken: string | undefined;
         do {
             const params = new URLSearchParams({
-                q: `${window} {from:${electricitySender} from:${gasSender} from:${housingSender}${config.forwarder ? ` (from:${config.forwarder} has:attachment)` : ''}}`,
+                q: `${window} {from:${electricitySender} from:${gasSender} from:${housingSender} (from:${gasPaymentSender} "ГАЗПРОМ МЕЖРЕГИОНГАЗ САМАРА")${config.forwarder ? ` (from:${config.forwarder} has:attachment)` : ''}}`,
                 maxResults: '100',
             });
             if (pageToken) params.set('pageToken', pageToken);

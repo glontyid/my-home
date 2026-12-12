@@ -19,9 +19,18 @@
                     <p v-if="bill.usage !== null && billServices[bill.meter].unit">
                         {{ formatNumber(bill.usage, 3) }} {{ billServices[bill.meter].unit }}
                     </p>
+                    <BillPaymentStatus :paid="bill.paid" :payment="paymentFor(bill)" />
                 </div>
                 <strong>{{ formatBillAmount(bill.amountKopecks) }}</strong>
                 <div v-if="!props.demo" class="bill-actions">
+                    <button
+                        v-if="paymentFor(bill)?.status !== 'paid'"
+                        class="btn secondary"
+                        type="button"
+                        @click="emit('setPaid', bill.id, !bill.paid)"
+                    >
+                        {{ bill.paid ? 'Снять отметку оплаты' : 'Отметить оплаченным' }}
+                    </button>
                     <ReceiptLink v-if="props.cloud && bill.sourceId" :sourceId="bill.sourceId" />
                     <button class="icon-btn" type="button" aria-label="Редактировать счёт" @click="emit('edit', bill)"><Pencil :size="17" /></button>
                     <button class="icon-btn" type="button" aria-label="Удалить счёт" @click="emit('remove', bill.id)"><Trash2 :size="17" /></button>
@@ -35,15 +44,24 @@
 import { computed, ref } from 'vue';
 import { Pencil, Plus, Trash2 } from '@lucide/vue';
 import ReceiptLink from './ReceiptLink.vue';
+import BillPaymentStatus from './BillPaymentStatus.vue';
 import { billServices } from '../../data/billServices';
 import { formatNumber } from '../../helpers/format';
 import { formatBillAmount, formatBillMonth } from '../../helpers/formatBill';
+import type { ImportedBill, ImportedBillPayment } from '../../types/ImportedBill';
 import { billInputSchema, type Bill, type BillInput } from '../../types/Bill';
 
-const props = defineProps<{ bills: ReadonlyArray<Bill>; demo: boolean; cloud: boolean }>();
-const emit = defineEmits<{ edit: [bill?: Bill]; import: [input: BillInput]; remove: [id: string] }>();
+const props = defineProps<{ bills: ReadonlyArray<Bill>; imports: ReadonlyArray<ImportedBill>; demo: boolean; cloud: boolean }>();
+const emit = defineEmits<{ edit: [bill?: Bill]; import: [input: BillInput]; remove: [id: string]; setPaid: [id: string, paid: boolean] }>();
 const error = ref('');
 const ordered = computed(() => [...props.bills].sort((a, b) => b.month.localeCompare(a.month)));
+
+const paymentFor = (bill: Bill): ImportedBillPayment | undefined => {
+    const source = props.imports.find((item) => item.id === bill.sourceId);
+    if (!source || source.meter !== bill.meter || source.month !== bill.month) return;
+    if (source.amountKopecks === bill.amountKopecks) return source.payment;
+    if (source.payment) return { status: 'review' };
+};
 
 const readBillFile = async (event: Event): Promise<void> => {
     const input = event.target as HTMLInputElement;
